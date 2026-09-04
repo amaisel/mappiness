@@ -1,0 +1,261 @@
+[
+  {
+    "name": "Alabama",
+    "population": 4849377,
+    "median_income": 44833
+  },
+  {
+    "name": "Alaska",
+    "population": 736732,
+    "median_income": 73391
+  },
+  {
+    "name": "Arizona",
+    "population": 6731484,
+    "median_income": 51473
+  },
+  {
+    "name": "Arkansas",
+    "population": 2966369,
+    "median_income": 42046
+  },
+  {
+    "name": "California",
+    "population": 38802500,
+    "median_income": 64483
+  },
+  {
+    "name": "Colorado",
+    "population": 5355866,
+    "median_income": 63945
+  },
+  {
+    "name": "Connecticut",
+    "population": 3596677,
+    "median_income": 71333
+  },
+  {
+    "name": "Delaware",
+    "population": 935614,
+    "median_income": 61327
+  },
+  {
+    "name": "District of Columbia",
+    "population": 658893,
+    "median_income": 73115
+  },
+  {
+    "name": "Florida",
+    "population": 19893297,
+    "median_income": 49416
+  },
+  {
+    "name": "Georgia",
+    "population": 10097343,
+    "median_income": 51225
+  },
+  {
+    "name": "Hawaii",
+    "population": 1419561,
+    "median_income": 73097
+  },
+  {
+    "name": "Idaho",
+    "population": 1634464,
+    "median_income": 48311
+  },
+  {
+    "name": "Illinois",
+    "population": 12880580,
+    "median_income": 59590
+  },
+  {
+    "name": "Indiana",
+    "population": 6596855,
+    "median_income": 50510
+  },
+  {
+    "name": "Iowa",
+    "population": 3107126,
+    "median_income": 54843
+  },
+  {
+    "name": "Kansas",
+    "population": 2904021,
+    "median_income": 53802
+  },
+  {
+    "name": "Kentucky",
+    "population": 4413457,
+    "median_income": 45178
+  },
+  {
+    "name": "Louisiana",
+    "population": 4649676,
+    "median_income": 45829
+  },
+  {
+    "name": "Maine",
+    "population": 1330089,
+    "median_income": 51419
+  },
+  {
+    "name": "Maryland",
+    "population": 5976407,
+    "median_income": 75784
+  },
+  {
+    "name": "Massachusetts",
+    "population": 6745408,
+    "median_income": 70659
+  },
+  {
+    "name": "Michigan",
+    "population": 9909877,
+    "median_income": 51063
+  },
+  {
+    "name": "Minnesota",
+    "population": 5457173,
+    "median_income": 63459
+  },
+  {
+    "name": "Mississippi",
+    "population": 2994079,
+    "median_income": 40630
+  },
+  {
+    "name": "Missouri",
+    "population": 6063589,
+    "median_income": 50200
+  },
+  {
+    "name": "Montana",
+    "population": 1023579,
+    "median_income": 49650
+  },
+  {
+    "name": "Nebraska",
+    "population": 1881503,
+    "median_income": 55073
+  },
+  {
+    "name": "Nevada",
+    "population": 2839098,
+    "median_income": 52544
+  },
+  {
+    "name": "New Hampshire",
+    "population": 1326813,
+    "median_income": 70003
+  },
+  {
+    "name": "New Jersey",
+    "population": 8938175,
+    "median_income": 72337
+  },
+  {
+    "name": "New Mexico",
+    "population": 2085572,
+    "median_income": 45524
+  },
+  {
+    "name": "New York",
+    "population": 19746227,
+    "median_income": 60805
+  },
+  {
+    "name": "North Carolina",
+    "population": 9943964,
+    "median_income": 47884
+  },
+  {
+    "name": "North Dakota",
+    "population": 739482,
+    "median_income": 61674
+  },
+  {
+    "name": "Ohio",
+    "population": 11594163,
+    "median_income": 51086
+  },
+  {
+    "name": "Oklahoma",
+    "population": 3878051,
+    "median_income": 48595
+  },
+  {
+    "name": "Oregon",
+    "population": 3970239,
+    "median_income": 54074
+  },
+  {
+    "name": "Pennsylvania",
+    "population": 12787209,
+    "median_income": 55683
+  },
+  {
+    "name": "Puerto Rico",
+    "population": 3548397
+  },
+  {
+    "name": "Rhode Island",
+    "population": 1055173,
+    "median_income": 57265
+  },
+  {
+    "name": "South Carolina",
+    "population": 4832482,
+    "median_income": 47308
+  },
+  {
+    "name": "South Dakota",
+    "population": 853175,
+    "median_income": 53263
+  },
+  {
+    "name": "Tennessee",
+    "population": 6549352,
+    "median_income": 47243
+  },
+  {
+    "name": "Texas",
+    "population": 26956958,
+    "median_income": 55668
+  },
+  {
+    "name": "Utah",
+    "population": 2942902,
+    "median_income": 62961
+  },
+  {
+    "name": "Vermont",
+    "population": 626562,
+    "median_income": 56883
+  },
+  {
+    "name": "Virginia",
+    "population": 8326289,
+    "median_income": 66263
+  },
+  {
+    "name": "Washington",
+    "population": 7061530,
+    "median_income": 64080
+  },
+  {
+    "name": "West Virginia",
+    "population": 1850326,
+    "median_income": 41969
+  },
+  {
+    "name": "Wisconsin",
+    "population": 5757564,
+    "median_income": 55623
+  },
+  {
+    "name": "Wyoming",
+    "population": 584153,
+    "median_income": 61213
+  }
+]

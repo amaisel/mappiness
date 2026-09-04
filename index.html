@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mappiness</title>
+
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Mappiness</h1>
+    <p class="subtitle">A geographic view of U.S. Census data, state by state.</p>
+  </header>
+
+  <div id="controls">
+    <label for="metric-select">Metric:</label>
+    <select id="metric-select"></select>
+    <span id="metric-vintage"></span>
+  </div>
+
+  <div id="map"></div>
+
+  <div id="legend" class="legend"></div>
+
+  <footer>
+    <p>
+      Data sources and vintage: see <a href="data/SOURCES.md">data/SOURCES.md</a>.
+      Boundaries and figures shown here are reference/demo data &mdash; see the
+      README for how to refresh with current-year Census figures.
+    </p>
+  </footer>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="metrics.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
