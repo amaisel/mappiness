@@ -1,6 +1,6 @@
 # mappiness
 
-**Which NYC ZIP code would make you happiest?** Mappiness scores all 177 NYC ZIP codes on seven things [NYC Open Data](https://opendata.cityofnewyork.us/) and the [MTA](https://data.ny.gov/) can measure. You set how much each one matters and the map re-ranks the city as you drag.
+**Which NYC ZIP code would make you happiest?** Mappiness scores all 177 NYC ZIP codes on eight things [NYC Open Data](https://opendata.cityofnewyork.us/) and the [MTA](https://data.ny.gov/) can measure. You set how much each one matters and the map re-ranks the city as you drag.
 
 | | Factor | Metric | Source |
 |---|---|---|---|
@@ -10,15 +10,26 @@
 | **Q** | Quiet | *fewer* distinct addresses with 311 noise complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
 | **R** | No rats | *fewer* 311 rodent complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
 | **P** | Parks | *shorter* average distance to a park of 1+ acre | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve) |
+| **C** | Low crime | *fewer* reported felonies per 1,000 residents (trailing 12 months of NYPD data) | [NYPD Complaints, current](https://data.cityofnewyork.us/d/5uac-w243) + [historic](https://data.cityofnewyork.us/d/qgea-i56i) |
 | **S** | Subway | *shorter* average distance to a subway or Staten Island Railway station | [MTA Subway Stations](https://data.ny.gov/d/39hk-dx4f) |
 
 Boundaries and population estimates come from [Modified ZIP Code Tabulation Areas (MODZCTA)](https://data.cityofnewyork.us/d/pri4-ifjk). Each ZIP is labeled with the neighborhood that holds most of its street trees.
+
+## Finding a neighborhood
+
+Below the sliders you can search by neighborhood or ZIP, filter to a borough, and sort the list by your overall score, by any single factor, or by name, best or worst first. The map dims ZIPs that don't match and zooms to the ones that do.
+
+Search matches a ZIP's main neighborhood name, every neighborhood holding at least 10% of its street trees, and a short list of everyday names the official labels miss, such as Hell's Kitchen, Bed-Stuy, FiDi and LIC (`AKA` and `ZIP_AKA` in `pipeline/build.py`).
 
 ## How the score works
 
 Each factor becomes a **percentile rank** across the city's ZIPs, so 90 means "better than 90% of ZIPs" (Quiet and No rats are flipped, so fewer complaints rank higher). Your score is the weighted average of those percentiles using your slider weights. The map colors ZIPs by where that score ranks, in seven bands.
 
 Percentiles keep any single factor's outliers from dominating. That matters most for noise: one Bronx address logged about 68,000 noise complaints in the last year. For that reason the noise metric counts *addresses that complained* rather than total complaints.
+
+### Crime
+
+The NYPD publishes complaints in two datasets: the current year to date, updated quarterly, and a historic file covering earlier years. The pipeline takes the latest report date in the current dataset and pulls the 12 months before it from both files. The API groups felony and misdemeanor complaints by location, and each location goes to the ZIP containing it on the same 50 m grid used for parks. A point that geocodes into a gap between ZIP polygons, which often happens on boundary streets, goes to the nearest ZIP within 200 m. Felonies drive the score; misdemeanors appear on each ZIP's card.
 
 ### Park and subway distances
 
@@ -39,6 +50,7 @@ The pipeline uses only the Python standard library. All aggregation happens serv
 
 ## Caveats
 
+- Crime is counted per resident, so business and nightlife districts with few residents and lots of visitors (Midtown, the Garment District, SoHo) score worst. Complaint data also reflects reporting and enforcement patterns, not only what happened.
 - Park and subway distances are straight lines. Real walks are longer, especially where highways, rail yards or water get in the way.
 - Parks cover NYC Parks property only. Federal parkland in Gateway National Recreation Area, such as Jacob Riis Park and Floyd Bennett Field, isn't in the dataset, so the western Rockaways score lower than a visitor might expect.
 - The 2015 census is still the latest complete street-tree count. The 2025 TreesCount has surveyed park trees so far, and the citywide street-tree survey is planned for 2027.

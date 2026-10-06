@@ -33,6 +33,7 @@
   --b-rats: #6b6f78;
   --b-parks: #138a7e;
   --b-subway: #8e3fa8;
+  --b-crime: #e2ad12;
   --display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -99,21 +100,38 @@ input[type="range"] { grid-column: 2 / 4; width: 100%; accent-color: var(--ink);
 input[type="range"]:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.rank li { display: grid; grid-template-columns: 2.2ch 5ch 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.rank li { display: grid; grid-template-columns: 3ch 5ch 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
 .rank li:hover .zip-name, .rank li.on .zip-name { text-decoration: underline; text-underline-offset: 3px; }
 .rank .n { font: 500 .8rem var(--mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .rank .zip-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank .z { font: .8rem var(--mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .rank .s { font: 500 .85rem var(--mono); font-variant-numeric: tabular-nums; }
-.tabs { display: flex; gap: 14px; margin-bottom: 8px; }
-.tabs button { font: 600 .82rem var(--body); background: none; border: 0; padding: 2px 0; color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; }
-.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.explore { display: flex; flex-direction: column; gap: 10px; }
+.search { position: relative; }
+.search input {
+  width: 100%; font: 500 .92rem var(--body); color: var(--ink); background: var(--ground);
+  border: 1px solid var(--rule); border-radius: 6px; padding: 8px 32px 8px 10px;
+}
+.search input::placeholder { color: var(--ink-3); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search input:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.search button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--ink-3); font-size: 1.1rem; cursor: pointer; padding: 4px 8px; }
+.sortrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--ink-2); }
+.sortrow label { font-weight: 600; }
+.sortrow select { font: 500 .85rem var(--body); color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 6px; }
+.sortrow button { font: 500 .82rem var(--body); color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+.count { font-size: .8rem; color: var(--ink-3); display: flex; justify-content: space-between; gap: 8px; }
+.count button { background: none; border: 0; padding: 0; font: 600 .8rem var(--body); color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rank-head { display: grid; grid-template-columns: 3ch 5ch 1fr auto; gap: 10px; font: 500 .7rem var(--mono); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; padding-bottom: 4px; border-bottom: 1px solid var(--ink-3); }
+.empty { padding: 12px 0; color: var(--ink-3); font-size: .85rem; }
 
 main { position: relative; min-width: 0; display: flex; flex-direction: column; background: var(--water); }
 #map { flex: 1; min-height: 480px; position: relative; }
 #map svg { width: 100%; height: 100%; display: block; }
 .zip { stroke: var(--edge); stroke-width: .6; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .35s ease; }
 .zip:hover, .zip.on { stroke: var(--ink); stroke-width: 1.6; }
+.zip.dim { opacity: .18; }
+.zip.on { opacity: 1; }
 .legend {
   position: absolute; left: 20px; bottom: 20px; background: var(--panel); border: 1px solid var(--rule);
   border-radius: 6px; padding: 10px 12px; font-size: .78rem; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px;
@@ -145,6 +163,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .card .pct .track { width: 56px; height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
 .card .pct .fill { height: 100%; background: var(--ink-2); border-radius: 3px; }
 .card .note { font-size: .74rem; color: var(--ink-3); margin: 0; }
+.card .hoods { font-size: .76rem; color: var(--ink-2); margin: 0; }
 .card .x { background: none; border: 0; color: var(--ink-3); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 2px; }
 
 footer { font-size: .76rem; color: var(--ink-3); line-height: 1.5; }
@@ -168,8 +187,27 @@ footer a { color: var(--ink-2); }
   <aside>
     <header>
       <h1>Mappiness<small>NYC, ZIP by ZIP</small></h1>
-      <p class="lede">Score every ZIP code in the city on seven things NYC and MTA open data can measure. Drag the sliders to say what matters to you and the map re-ranks.</p>
+      <p class="lede">Score every ZIP code in the city on eight things NYC and MTA open data can measure. Drag the sliders to say what matters to you and the map re-ranks.</p>
     </header>
+
+    <section class="explore">
+      <h2>Find a neighborhood</h2>
+      <div class="search">
+        <input id="q" type="search" placeholder="Neighborhood or ZIP code" autocomplete="off" aria-label="Search neighborhoods or ZIP codes">
+        <button type="button" id="q-clear" aria-label="Clear search" hidden>×</button>
+      </div>
+      <div class="presets" id="boroughs" role="group" aria-label="Borough"></div>
+      <div class="sortrow">
+        <label for="sort">Sort by</label>
+        <select id="sort"></select>
+        <button type="button" id="dir"></button>
+      </div>
+      <div class="count"><span id="count"></span><button type="button" id="more" hidden></button></div>
+      <div>
+        <div class="rank-head"><span>#</span><span>ZIP</span><span>Neighborhood</span><span id="val-head">Score</span></div>
+        <ol class="rank" id="rank"></ol>
+      </div>
+    </section>
 
     <section>
       <h2>What makes you happy</h2>
@@ -177,14 +215,6 @@ footer a { color: var(--ink-2); }
       <div class="factors" id="factors"></div>
     </section>
 
-    <section>
-      <h2>Ranking</h2>
-      <div class="tabs" role="tablist">
-        <button id="tab-top" role="tab" aria-selected="true">Happiest</button>
-        <button id="tab-bottom" role="tab" aria-selected="false">Least happy</button>
-      </div>
-      <ol class="rank" id="rank"></ol>
-    </section>
 
     <footer id="foot">
       Each factor is a percentile rank across the city's ZIP codes (MODZCTA), so 90 means better than 90% of ZIPs. The score is the weighted average.
@@ -212,20 +242,22 @@ const FACTORS = [
   { key: "quiet", letter: "Q", name: "Quiet", field: "noise_addrs_per_1k", dir: -1, unit: "per 1k people", raw: "noise_addresses", hint: "Fewer addresses with 311 noise complaints, last 12 months" },
   { key: "rats", letter: "R", name: "No rats", field: "rats_per_1k", dir: -1, unit: "per 1k people", raw: "rat_calls", hint: "Fewer 311 rodent complaints per 1,000 residents" },
   { key: "parks", letter: "P", name: "Parks", field: "park_dist_m", dir: -1, unit: "m to a park", extra: (p) => `${p.park_walk_pct}% within 400 m`, hint: "Closer to a park of 1+ acre, on average across the ZIP" },
+  { key: "crime", letter: "C", name: "Low crime", field: "felonies_per_1k", dir: -1, unit: "felonies per 1k people", extra: (p) => `${fmt(p.misdemeanors)} misdemeanors`, hint: "Fewer reported felonies per 1,000 residents (NYPD, last 12 months)" },
   { key: "subway", letter: "S", name: "Subway", field: "subway_dist_m", dir: -1, unit: "m to a station", extra: (p) => `${p.subway_walk_pct}% within 800 m`, hint: "Closer to a subway or Staten Island Railway station" },
 ];
 const PRESETS = {
-  "Balanced": { trees: 5, dogs: 5, food: 5, quiet: 5, rats: 5, parks: 5, subway: 5 },
-  "Light sleeper": { trees: 3, dogs: 0, food: 1, quiet: 10, rats: 3, parks: 4, subway: 2 },
-  "Foodie": { trees: 1, dogs: 0, food: 10, quiet: 1, rats: 4, parks: 1, subway: 6 },
-  "Dog person": { trees: 6, dogs: 10, food: 1, quiet: 2, rats: 2, parks: 8, subway: 2 },
-  "Nature first": { trees: 10, dogs: 3, food: 0, quiet: 5, rats: 3, parks: 10, subway: 0 },
-  "Car-free": { trees: 2, dogs: 0, food: 5, quiet: 2, rats: 3, parks: 4, subway: 10 },
+  "Balanced": { trees: 5, dogs: 5, food: 5, quiet: 5, rats: 5, parks: 5, crime: 5, subway: 5 },
+  "Light sleeper": { trees: 3, dogs: 0, food: 1, quiet: 10, rats: 3, parks: 4, crime: 4, subway: 2 },
+  "Foodie": { trees: 1, dogs: 0, food: 10, quiet: 1, rats: 4, parks: 1, crime: 2, subway: 6 },
+  "Dog person": { trees: 6, dogs: 10, food: 1, quiet: 2, rats: 2, parks: 8, crime: 3, subway: 2 },
+  "Nature first": { trees: 10, dogs: 3, food: 0, quiet: 5, rats: 3, parks: 10, crime: 3, subway: 0 },
+  "Car-free": { trees: 2, dogs: 0, food: 5, quiet: 2, rats: 3, parks: 4, crime: 3, subway: 10 },
+  "Safety first": { trees: 3, dogs: 2, food: 1, quiet: 5, rats: 3, parks: 4, crime: 10, subway: 2 },
 };
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 let weights = { ...PRESETS.Balanced };
 try { const w = JSON.parse(localStorage.getItem("mappiness-weights")); if (w) weights = { ...weights, ...w }; } catch (e) {}
-let features = [], selected = null, view = "top", meta = {};
+let features = [], selected = null, meta = {};
 
 // ---- controls
 const presetsEl = document.getElementById("presets");
@@ -239,7 +271,7 @@ const factorsEl = document.getElementById("factors");
 FACTORS.forEach((f) => {
   const row = document.createElement("div");
   row.className = "factor";
-  row.innerHTML = `<span class="bullet" style="background:var(--b-${f.key})" aria-hidden="true">${f.letter}</span>
+  row.innerHTML = `<span class="bullet" style="background:var(--b-${f.key});color:${f.key === "crime" ? "#1c1a10" : "#fff"}" aria-hidden="true">${f.letter}</span>
     <label for="w-${f.key}">${f.name}</label><output id="o-${f.key}" for="w-${f.key}"></output>
     <input type="range" id="w-${f.key}" min="0" max="10" step="1">
     <span class="hint">${f.hint}</span>`;
@@ -250,13 +282,47 @@ function syncSliders() {
   FACTORS.forEach((f) => { document.getElementById("w-" + f.key).value = weights[f.key]; });
 }
 syncSliders();
-document.getElementById("tab-top").onclick = () => setView("top");
-document.getElementById("tab-bottom").onclick = () => setView("bottom");
-function setView(v) {
-  view = v;
-  document.getElementById("tab-top").setAttribute("aria-selected", v === "top");
-  document.getElementById("tab-bottom").setAttribute("aria-selected", v === "bottom");
-  renderRank();
+// ---- explorer: search, borough filter, sort
+const BOROUGHS = ["All", "Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island"];
+const explore = { q: "", borough: "All", sort: "score", best: true, all: false };
+const boroughsEl = document.getElementById("boroughs");
+BOROUGHS.forEach((b) => {
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.textContent = b; btn.id = "boro-" + b.replace(/\s/g, "-").toLowerCase();
+  btn.onclick = () => { explore.borough = b; explore.all = false; refilter(true); };
+  boroughsEl.append(btn);
+});
+const sortEl = document.getElementById("sort");
+sortEl.innerHTML = [["score", "Your score"], ...FACTORS.map((f) => [f.key, f.name]), ["name", "Name"]]
+  .map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+sortEl.onchange = () => { explore.sort = sortEl.value; renderRank(); };
+document.getElementById("dir").onclick = () => { explore.best = !explore.best; renderRank(); };
+const qEl = document.getElementById("q"), qClear = document.getElementById("q-clear");
+let qt;
+qEl.addEventListener("input", () => {
+  explore.q = qEl.value; explore.all = false; qClear.hidden = !qEl.value;
+  clearTimeout(qt); qt = setTimeout(() => refilter(true), 200);
+});
+qClear.onclick = () => { qEl.value = ""; explore.q = ""; qClear.hidden = true; refilter(true); qEl.focus(); };
+document.getElementById("more").onclick = () => { explore.all = !explore.all; renderRank(); };
+
+const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+function matches(d) {
+  const p = d.properties;
+  if (explore.borough !== "All" && p.borough !== explore.borough) return false;
+  const q = norm(explore.q);
+  if (!q) return true;
+  if (/^\d+$/.test(q)) return p.zip.startsWith(q) || p.label.includes(q);
+  // every typed word must start some word in the ZIP's names, so "lic" doesn't match "public"
+  const words = norm([p.name, ...(p.hoods || []), ...(p.aka || []), p.borough].join(" ")).split(" ");
+  return q.split(" ").every((w) => words.some((h) => h.startsWith(w)));
+}
+const filtering = () => explore.borough !== "All" || norm(explore.q) !== "";
+function refilter(zoomTo) {
+  features.forEach((d) => { d.match = matches(d); });
+  boroughsEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.textContent === explore.borough));
+  paint(); renderRank();
+  if (zoomTo) zoomToMatches();
 }
 
 // ---- scoring
@@ -285,7 +351,7 @@ function score(d) {
 }
 
 // ---- map
-let zipSel, color;
+let zipSel, color, svgSel, zoomer, pathGen, mapSize;
 function draw() {
   const host = document.getElementById("map");
   host.innerHTML = "";
@@ -293,25 +359,41 @@ function draw() {
   const svg = d3.select(host).append("svg").attr("viewBox", `0 0 ${width} ${height}`)
     .attr("role", "img").attr("aria-label", "Choropleth map of NYC ZIP codes colored by mappiness score");
   const proj = d3.geoIdentity().reflectY(true).fitExtent([[16, 16], [width - 16, height - 16]], { type: "FeatureCollection", features });
-  const path = d3.geoPath(proj);
+  const path = pathGen = d3.geoPath(proj);
+  mapSize = [width, height];
   const g = svg.append("g");
   zipSel = g.selectAll("path").data(features).join("path")
     .attr("class", "zip").attr("d", path)
     .on("mouseenter", (e, d) => { if (!selected) showCard(d, false); })
     .on("mouseleave", () => { if (!selected) hideCard(); })
     .on("click", (e, d) => select(d));
-  const zoom = d3.zoom().scaleExtent([1, 8]).on("zoom", (e) => {
+  zoomer = d3.zoom().scaleExtent([1, 12]).on("zoom", (e) => {
     g.attr("transform", e.transform);
   });
-  svg.call(zoom).on("dblclick.zoom", null);
+  svgSel = svg.call(zoomer).on("dblclick.zoom", null);
   paint();
+  zoomToMatches(true);
 }
 function paint() {
   if (!zipSel) return;
   const ramp = d3.piecewise(d3.interpolateLab, [css("--ramp-lo"), css("--ramp-mid"), css("--ramp-hi")]);
   color = d3.scaleQuantize().domain([0, 100]).range(d3.quantize(ramp, 7));
   zipSel.attr("fill", (d) => (d.score == null ? css("--none") : color(d.scorePct)))
-    .classed("on", (d) => d === selected);
+    .classed("on", (d) => d === selected)
+    .classed("dim", (d) => filtering() && !d.match);
+}
+function zoomToMatches(instant) {
+  if (!svgSel) return;
+  const hits = features.filter((d) => d.match);
+  let t = d3.zoomIdentity;
+  if (filtering() && hits.length) {
+    const [[x0, y0], [x1, y1]] = pathGen.bounds({ type: "FeatureCollection", features: hits });
+    const [w, h] = mapSize;
+    const k = Math.max(1, Math.min(12, 0.85 / Math.max((x1 - x0) / w, (y1 - y0) / h)));
+    t = d3.zoomIdentity.translate(w / 2 - k * (x0 + x1) / 2, h / 2 - k * (y0 + y1) / 2).scale(k);
+  }
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  (instant || reduce ? svgSel : svgSel.transition().duration(600)).call(zoomer.transform, t);
 }
 
 function drawLegend() {
@@ -328,16 +410,17 @@ function showCard(d, pinned) {
   const rank = d.rank ? `#${d.rank} of ${features.filter((x) => x.score != null).length}` : "unscored";
   card.innerHTML = `
     <div class="head">
-      <div><h3>${p.name || "ZIP " + p.zip}</h3><div class="sub">ZIP ${name} · ${fmt(p.pop)} people · ${rank}</div></div>
+      <div><h3>${esc(p.name) || "ZIP " + p.zip}</h3><div class="sub">ZIP ${esc(name)} · ${esc(p.borough)} · ${fmt(p.pop)} people · ${rank}</div></div>
       <div class="score">${d.score == null ? "–" : Math.round(d.score)}<small>of 100</small></div>
     </div>
+    ${p.hoods && p.hoods.length > 1 ? `<p class="hoods">Includes ${p.hoods.map(esc).join(", ")}</p>` : ""}
     <dl>${FACTORS.map((f) => {
       const pct = d.pct[f.key];
-      return `<dt><span class="mini" style="background:var(--b-${f.key})" aria-hidden="true">${f.letter}</span>
+      return `<dt><span class="mini" style="background:var(--b-${f.key});color:${f.key === "crime" ? "#1c1a10" : "#fff"}" aria-hidden="true">${f.letter}</span>
         <span class="what"><b>${f.name}</b><em>${f.field.endsWith("_m") ? fmt(p[f.field]) : fmt1(p[f.field])} ${f.unit} · ${f.extra ? f.extra(p) : fmt(p[f.raw]) + " total"}</em></span></dt>
         <dd class="pct" style="margin:0">${pct == null ? "n/a" : Math.round(pct)}<span class="track"><span class="fill" style="display:block;width:${pct ?? 0}%"></span></span></dd>`;
     }).join("")}</dl>
-    ${pinned ? `<p class="note">Bars show the percentile: higher is happier, so Quiet, No rats and both distances are inverted.</p>` : ""}`;
+    ${pinned ? `<p class="note">Bars show the percentile: higher is happier, so Quiet, No rats, Low crime and both distances are inverted.</p>` : ""}`;
   if (pinned) {
     const x = document.createElement("button");
     x.className = "x"; x.type = "button"; x.setAttribute("aria-label", "Close"); x.textContent = "×";
@@ -354,18 +437,49 @@ function select(d) {
 }
 
 // ---- ranking list
+const LIMIT = 8;
 function renderRank() {
-  const scored = features.filter((d) => d.score != null).sort((a, b) => b.score - a.score);
-  const list = view === "top" ? scored.slice(0, 10) : scored.slice(-10).reverse();
+  const s = explore.sort;
+  const value = s === "score" ? (d) => d.score : s === "name" ? null : (d) => d.pct[s];
+  const byName = (a, b) => (a.properties.name || "").localeCompare(b.properties.name || "") || a.properties.zip.localeCompare(b.properties.zip);
+  const rows = features.filter((d) => d.match && (s === "name" || value(d) != null));
+  rows.sort(s === "name" ? byName : (a, b) => value(b) - value(a) || byName(a, b));
+  if (!explore.best) rows.reverse();
+
+  const dir = document.getElementById("dir");
+  dir.textContent = s === "name" ? (explore.best ? "A → Z" : "Z → A") : (explore.best ? "Best first" : "Worst first");
+  dir.setAttribute("aria-label", "Reverse order, currently " + dir.textContent);
+  const f = FACTORS.find((x) => x.key === s);
+  document.getElementById("val-head").textContent = f ? f.name : "Score";
+
+  const shown = explore.all ? rows : rows.slice(0, LIMIT);
+  const total = features.length;
+  document.getElementById("count").textContent = filtering()
+    ? `${rows.length} of ${total} ZIPs match`
+    : `All ${total} ZIPs`;
+  const more = document.getElementById("more");
+  more.hidden = rows.length <= LIMIT;
+  more.textContent = explore.all ? "Show fewer" : `Show all ${rows.length}`;
+
   const el = document.getElementById("rank");
   el.innerHTML = "";
-  list.forEach((d) => {
+  if (!rows.length) {
+    el.innerHTML = `<li class="empty">No ZIPs match. Try another spelling, a ZIP code, or the All boroughs filter.</li>`;
+    return;
+  }
+  shown.forEach((d) => {
+    const p = d.properties;
+    const v = s === "name" || s === "score" ? d.score : d.pct[s];
     const li = document.createElement("li");
     if (d === selected) li.className = "on";
-    li.innerHTML = `<span class="n">${d.rank}</span><span class="z">${d.properties.zip}</span><span class="zip-name">${d.properties.name || ""}</span><span class="s">${Math.round(d.score)}</span>`;
+    li.title = [p.name, ...(p.hoods || []).slice(1)].join(" · ");
+    li.innerHTML = `<span class="n">${d.rank ?? ""}</span><span class="z">${p.zip}</span><span class="zip-name">${esc(p.name) || ""}</span><span class="s">${v == null ? "–" : Math.round(v)}</span>`;
     li.onclick = () => select(d);
     el.append(li);
   });
+}
+function esc(t) {
+  return String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 function update() {
@@ -391,11 +505,12 @@ fetch("data/mappiness.geojson").then((r) => {
   features = geo.features.map((f) => {
     f.geometry.coordinates = f.geometry.coordinates.map((poly) => poly.map((ring) => ring.map(([x, y]) => [x * k, y])));
     f.pct = {};
+    f.match = true;
     return f;
   });
   percentiles();
   document.getElementById("legend").hidden = false;
-  draw(); update();
+  draw(); update(); refilter(false);
   const w = meta.complaints_window || [];
   document.getElementById("foot").innerHTML += ` 311 complaints cover ${w[0]} to ${w[1]}; data built ${meta.built}.
     Sources: <a href="https://data.cityofnewyork.us/d/uvpi-gqnh" target="_blank" rel="noopener">Street Tree Census</a>,
@@ -404,8 +519,11 @@ fetch("data/mappiness.geojson").then((r) => {
     <a href="https://data.cityofnewyork.us/d/erm2-nwe9" target="_blank" rel="noopener">311 Service Requests</a>,
     <a href="https://data.cityofnewyork.us/d/enfh-gkve" target="_blank" rel="noopener">Parks Properties</a>,
     <a href="https://data.ny.gov/d/39hk-dx4f" target="_blank" rel="noopener">MTA Subway Stations</a>,
+    <a href="https://data.cityofnewyork.us/d/qgea-i56i" target="_blank" rel="noopener">NYPD Complaints</a>
+    (${(meta.crime_window || [])[0]} to ${(meta.crime_window || [])[1]}),
     <a href="https://data.cityofnewyork.us/d/pri4-ifjk" target="_blank" rel="noopener">MODZCTA</a>.
-    Park and subway distances are straight-line, measured on a 50 m grid; walking routes are longer.`;
+    Park and subway distances are straight-line, measured on a 50 m grid; walking routes are longer.
+    Crime is per resident, so business districts with few residents and many visitors, such as Midtown, look worse than they feel.`;
 }).catch((e) => {
   document.getElementById("map").innerHTML = `<div class="status">Couldn't load data/mappiness.geojson (${e.message}). Run <code>python3 pipeline/build.py</code> to build it.</div>`;
 });

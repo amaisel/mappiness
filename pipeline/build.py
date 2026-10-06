@@ -34,6 +34,8 @@ DATASETS = {
     "food": "43nn-pn8j",  # DOHMH Restaurant Inspection Results
     "311": "erm2-nwe9",  # 311 Service Requests from 2010 to Present
     "parks": "enfh-gkve",  # Parks Properties
+    "crime": "5uac-w243",  # NYPD Complaint Data Current (Year To Date)
+    "crime_history": "qgea-i56i",  # NYPD Complaint Data Historic
 }
 SUBWAY = "39hk-dx4f"  # MTA Subway Stations (data.ny.gov), includes Staten Island Railway
 
@@ -45,6 +47,41 @@ PARK_TYPES = [
     "Waterfront Facility", "Historic House Park", "Garden",
 ]
 MIN_PARK_ACRES = 1
+
+# Neighborhood names come from the city's 2010 Neighborhood Tabulation Areas,
+# which don't always use the names people search for. Extra search terms:
+AKA = {
+    "Clinton": ["Hell's Kitchen"],
+    "North Side-South Side": ["Williamsburg"],
+    "Bedford": ["Bed-Stuy", "Bedford-Stuyvesant"],
+    "Stuyvesant Heights": ["Bed-Stuy", "Bedford-Stuyvesant"],
+    "Queensbridge-Ravenswood-Long Island City": ["LIC"],
+    "Battery Park City-Lower Manhattan": ["Financial District", "FiDi"],
+    "Lenox Hill-Roosevelt Island": ["Upper East Side"],
+    "Yorkville": ["Upper East Side"],
+    "Lincoln Square": ["Upper West Side"],
+    "Hamilton Heights": ["West Harlem"],
+    "Manhattanville": ["West Harlem"],
+    "West Village": ["Greenwich Village"],
+    "Lower East Side": ["LES"],
+    "Stuyvesant Town-Cooper Village": ["Stuy Town"],
+    "Prospect Lefferts Gardens-Wingate": ["PLG"],
+    "Mott Haven-Port Morris": ["South Bronx"],
+    "Melrose South-Mott Haven North": ["South Bronx"],
+    "Morrisania-Melrose": ["South Bronx"],
+    "Ft. Totten-Bay Terrace-Clearview": ["Fort Totten"],
+    "Grasmere-Arrochar-Ft. Wadsworth": ["Fort Wadsworth"],
+    "St. Albans": ["Saint Albans"],
+    "West New Brighton-New Brighton-St. George": ["Saint George"],
+    "Hammels-Arverne-Edgemere": ["Rockaway"],
+    "Breezy Point-Belle Harbor-Rockaway Park-Broad Channel": ["Rockaway"],
+}
+# Where a neighborhood area is too broad (Hunters Point is grouped with
+# Sunnyside), attach the name to specific ZIPs instead.
+ZIP_AKA = {
+    "11101": ["Long Island City", "LIC"],
+    "11109": ["Long Island City", "LIC"],
+}
 
 
 def soql(dataset, fmt="json", refresh=False, api=NYC_API, **params):
@@ -82,6 +119,37 @@ def hash_str(s):
     for ch in s.encode():
         h = ((h ^ ch) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
     return h
+
+
+def borough(zip_code):
+    z = int(zip_code)
+    if 10000 <= z < 10300:
+        return "Manhattan"
+    if 10300 <= z < 10400:
+        return "Staten Island"
+    if 10400 <= z < 10500:
+        return "Bronx"
+    if 11200 <= z < 11300:
+        return "Brooklyn"
+    return "Queens"  # 110xx, 111xx, 113xx, 114xx, 116xx
+
+
+def crime_points(start, end, refresh=False):
+    """Felony and misdemeanor complaints in [start, end), grouped by location.
+
+    The NYPD splits complaints into a year-to-date dataset and a historic one,
+    so a trailing 12-month window usually needs both.
+    """
+    points = {"felonies": [], "misdemeanors": []}
+    key = {"FELONY": "felonies", "MISDEMEANOR": "misdemeanors"}
+    for dataset in (DATASETS["crime_history"], DATASETS["crime"]):
+        rows = soql(dataset, refresh=refresh, select="latitude, longitude, law_cat_cd, count(*) as n",
+                    where=(f"rpt_dt >= '{start}' AND rpt_dt < '{end}' AND latitude IS NOT NULL "
+                           "AND law_cat_cd in ('FELONY', 'MISDEMEANOR')"),
+                    group="latitude, longitude, law_cat_cd", limit=1_000_000)
+        for r in rows:
+            points[key[r["law_cat_cd"]]].append((float(r["longitude"]), float(r["latitude"]), int(r["n"])))
+    return points
 
 
 def grouped(dataset, zip_field, select, where=None, refresh=False):
@@ -191,12 +259,20 @@ def main():
                  where=f"typecategory in ({types}) AND acres >= {MIN_PARK_ACRES}", limit=50000)
     stations = soql(SUBWAY, refresh=rf, api=NYS_API, select="stop_name, gtfs_longitude, gtfs_latitude", limit=5000)
 
+    print("Fetching NYPD complaints…", file=sys.stderr)
+    # The current-year dataset is published quarterly; end the window at its last report date.
+    last = soql(DATASETS["crime"], refresh=rf, select="max(rpt_dt) as d")[0]["d"][:10]
+    crime_end = dt.date.fromisoformat(last) + dt.timedelta(days=1)
+    crime_start = crime_end.replace(year=crime_end.year - 1)
+    crimes = crime_points(crime_start, crime_end, rf)
+
     print("Measuring park and subway access on a 50 m grid…", file=sys.stderr)
     real_zips = [f for f in zips["features"] if f["properties"]["modzcta"] != "99999" and f.get("geometry")]
     reach = access.zip_access(
         real_zips,
         [access.multipolygon(f["geometry"]) for f in parks["features"] if f.get("geometry")],
         [(float(s["gtfs_longitude"]), float(s["gtfs_latitude"])) for s in stations],
+        tallies=crimes,
     )
 
     features = []
@@ -221,6 +297,11 @@ def main():
                 "zip": p["modzcta"],
                 "label": p["label"],
                 "name": max(votes, key=votes.get) if votes else None,
+                # every neighborhood holding at least 10% of the ZIP's trees, for search
+                "hoods": sorted((h for h, n in votes.items() if n >= 0.1 * sum(votes.values())),
+                                key=lambda h: -votes[h]),
+                "borough": borough(p["modzcta"]),
+                "aka": sorted({a for h in votes for a in AKA.get(h, [])} | set(ZIP_AKA.get(p["modzcta"], []))),
                 "pop": pop,
                 "area_km2": round(area, 2),
                 # raw counts
@@ -234,6 +315,8 @@ def main():
                 "stations": acc.get("stations", 0),
                 "park_walk_pct": acc.get("park_walk_pct"),
                 "subway_walk_pct": acc.get("subway_walk_pct"),
+                "felonies": acc.get("felonies", 0),
+                "misdemeanors": acc.get("misdemeanors", 0),
                 # normalized metrics the map scores on
                 "trees_per_km2": round(total(trees) / area, 1) if area else None,
                 "dogs_per_1k": per_k(total(dogs)),
@@ -242,6 +325,7 @@ def main():
                 "rats_per_1k": per_k(total(rats)),
                 "park_dist_m": acc.get("park_dist_m"),
                 "subway_dist_m": acc.get("subway_dist_m"),
+                "felonies_per_1k": per_k(acc.get("felonies", 0)),
             },
             "geometry": geom,
         })
@@ -251,6 +335,7 @@ def main():
         "metadata": {
             "built": today.isoformat(),
             "complaints_window": [start.isoformat(), end.isoformat()],
+            "crime_window": [crime_start.isoformat(), crime_end.isoformat()],
             "dog_license_extract_year": year,
             "sources": {**{k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
                         "subway": f"https://data.ny.gov/d/{SUBWAY}"},

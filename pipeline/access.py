@@ -8,6 +8,7 @@ spot in this ZIP from a park / the subway?" without any GIS dependencies.
 """
 
 import math
+import sys
 from array import array
 
 CELL_M = 50.0
@@ -120,16 +121,41 @@ def bbox_of(features):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def nearest_zone(grid, zone, lon, lat, reach=4):
+    """The ZIP a point falls in, or the closest one within `reach` cells.
+
+    Geocoded points often sit on street centerlines, which is exactly where
+    ZIP boundaries run, so a point can land in a sliver between polygons.
+    """
+    rc = grid.cell(lon, lat)
+    if not rc:
+        return None
+    r0, c0 = rc
+    k = zone[r0 * grid.w + c0]
+    if k >= 0:
+        return k
+    best, best_d = None, None
+    for r in range(max(0, r0 - reach), min(grid.h, r0 + reach + 1)):
+        for c in range(max(0, c0 - reach), min(grid.w, c0 + reach + 1)):
+            k = zone[r * grid.w + c]
+            d = (r - r0) ** 2 + (c - c0) ** 2
+            if k >= 0 and d <= reach * reach and (best_d is None or d < best_d):
+                best, best_d = k, d
+    return best
+
+
 def multipolygon(geom):
     return geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
 
 
-def zip_access(zip_features, parks, stations, park_walk_m=400, transit_walk_m=800):
-    """Per-ZIP park and subway access.
+def zip_access(zip_features, parks, stations, tallies=None, park_walk_m=400, transit_walk_m=800):
+    """Per-ZIP park and subway access, plus point tallies.
 
     zip_features: GeoJSON features with a "modzcta" property.
     parks: list of MultiPolygon coordinate arrays.
     stations: list of (lon, lat).
+    tallies: optional {name: iterable of (lon, lat, weight)}; each ZIP gets the
+        summed weight of the points that fall inside it under that name.
 
     Distances are averaged over each ZIP's non-park cells, i.e. the places
     people actually live and work, so a ZIP isn't rewarded for being a park.
@@ -153,6 +179,19 @@ def zip_access(zip_features, parks, stations, park_walk_m=400, transit_walk_m=80
             stop[i] = 1
             if zone[i] >= 0:
                 n_stations[zone[i]] = n_stations.get(zone[i], 0) + 1
+
+    counts = {}
+    for name, points in (tallies or {}).items():
+        counts[name] = tally = [0] * len(zip_ids)
+        dropped = 0
+        for lon, lat, weight in points:
+            k = nearest_zone(grid, zone, lon, lat)
+            if k is None:
+                dropped += weight
+            else:
+                tally[k] += weight
+        if dropped:
+            print(f"    {name}: {dropped:,} outside every ZIP (parks, water, airports)", file=sys.stderr)
 
     to_park = grid.distance(park)
     to_stop = grid.distance(stop)
@@ -182,5 +221,6 @@ def zip_access(zip_features, parks, stations, park_walk_m=400, transit_walk_m=80
             "subway_dist_m": round(sum_stop[k] / cells[k]),
             "subway_walk_pct": round(100 * near_stop[k] / cells[k], 1),
             "stations": n_stations.get(k, 0),
+            **{name: tally[k] for name, tally in counts.items()},
         }
     return out
