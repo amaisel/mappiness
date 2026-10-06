@@ -10,7 +10,9 @@ Raw API responses are cached in pipeline/.cache/; pass --refresh to refetch.
 """
 
 import argparse
+import csv
 import datetime as dt
+import gzip
 import json
 import math
 import os
@@ -37,6 +39,8 @@ DATASETS = {
     "crime": "5uac-w243",  # NYPD Complaint Data Current (Year To Date)
     "crime_history": "qgea-i56i",  # NYPD Complaint Data Historic
 }
+LODES_YEAR = 2023  # latest year in LODES 8.4
+NYC_COUNTIES = {"36005", "36047", "36061", "36081", "36085"}  # Bronx, Kings, New York, Queens, Richmond
 SUBWAY = "39hk-dx4f"  # MTA Subway Stations (data.ny.gov), includes Staten Island Railway
 
 # Park types people can actually spend an afternoon in. Leaves out parkway
@@ -89,16 +93,23 @@ def soql(dataset, fmt="json", refresh=False, api=NYC_API, **params):
     query = urllib.parse.urlencode({f"${k}": v for k, v in params.items()})
     url = f"{api}/{dataset}.{fmt}?{query}"
     key = f"{dataset}-{abs(hash_str(url)):x}.{fmt}"
-    path = os.path.join(CACHE, key)
-    if not refresh and os.path.exists(path):
-        with open(path) as f:
-            return json.load(f)
-    headers = {"User-Agent": "mappiness/1.0"}
+    headers = {}
     if os.environ.get("SOCRATA_APP_TOKEN"):
         headers["X-App-Token"] = os.environ["SOCRATA_APP_TOKEN"]
+    path = fetch(url, key, refresh, f"{dataset} {params.get('where', '')[:70]}", headers)
+    with open(path) as f:
+        return json.load(f)
+
+
+def fetch(url, key, refresh=False, label=None, headers=None):
+    """Download url into the cache as `key` (unless already there) and return its path."""
+    path = os.path.join(CACHE, key)
+    if not refresh and os.path.exists(path):
+        return path
+    headers = {"User-Agent": "mappiness/1.0", **(headers or {})}
     for attempt in range(4):
         try:
-            print(f"  GET {dataset} {params.get('where', '')[:70]}", file=sys.stderr)
+            print(f"  GET {label or url}", file=sys.stderr)
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=600) as r:
                 body = r.read()
             break
@@ -110,7 +121,28 @@ def soql(dataset, fmt="json", refresh=False, api=NYC_API, **params):
     os.makedirs(CACHE, exist_ok=True)
     with open(path, "wb") as f:
         f.write(body)
-    return json.loads(body)
+    return path
+
+
+def lodes_points(year, refresh=False):
+    """Jobs located in NYC census blocks, from the Census Bureau's LODES data.
+
+    Returns {"jobs": [...], "resident_workers": [...]} as (lon, lat, count)
+    points: primary jobs by where people work (WAC) and by where the workers
+    live (RAC). Primary jobs count each worker once, even with a second job.
+    """
+    base = "https://lehd.ces.census.gov/data/lodes/LODES8/ny"
+    where = {}
+    with gzip.open(fetch(f"{base}/ny_xwalk.csv.gz", "lodes-ny_xwalk.csv.gz", refresh), "rt", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["cty"] in NYC_COUNTIES:
+                where[r["tabblk2020"]] = (float(r["blklondd"]), float(r["blklatdd"]))
+    out = {}
+    for name, kind, col in (("jobs", "wac", "w_geocode"), ("resident_workers", "rac", "h_geocode")):
+        fname = f"ny_{kind}_S000_JT01_{year}.csv.gz"
+        with gzip.open(fetch(f"{base}/{kind}/{fname}", f"lodes-{fname}", refresh), "rt", newline="") as f:
+            out[name] = [(*where[r[col]], int(r["C000"])) for r in csv.DictReader(f) if r[col] in where]
+    return out
 
 
 def hash_str(s):
@@ -266,13 +298,16 @@ def main():
     crime_start = crime_end.replace(year=crime_end.year - 1)
     crimes = crime_points(crime_start, crime_end, rf)
 
+    print(f"Fetching Census LODES {LODES_YEAR} jobs for daytime population…", file=sys.stderr)
+    jobs = lodes_points(LODES_YEAR, rf)
+
     print("Measuring park and subway access on a 50 m grid…", file=sys.stderr)
     real_zips = [f for f in zips["features"] if f["properties"]["modzcta"] != "99999" and f.get("geometry")]
     reach = access.zip_access(
         real_zips,
         [access.multipolygon(f["geometry"]) for f in parks["features"] if f.get("geometry")],
         [(float(s["gtfs_longitude"]), float(s["gtfs_latitude"])) for s in stations],
-        tallies=crimes,
+        tallies={**crimes, **jobs},
     )
 
     features = []
@@ -287,6 +322,10 @@ def main():
         per_k = lambda n: round(1000 * n / pop, 2) if pop >= 500 else None  # noqa: E731
         n_food = total(food)
         acc = reach.get(p["modzcta"], {})
+        # Daytime population: residents, minus residents who leave for work, plus
+        # everyone whose job is here (the Census "commuter-adjusted" population).
+        day_pop = pop - acc.get("resident_workers", 0) + acc.get("jobs", 0)
+        felonies = acc.get("felonies", 0)
         votes = {}
         for z in members:
             for hood, n in hoods.get(z, {}).items():
@@ -317,6 +356,8 @@ def main():
                 "subway_walk_pct": acc.get("subway_walk_pct"),
                 "felonies": acc.get("felonies", 0),
                 "misdemeanors": acc.get("misdemeanors", 0),
+                "jobs": acc.get("jobs", 0),
+                "day_pop": day_pop,
                 # normalized metrics the map scores on
                 "trees_per_km2": round(total(trees) / area, 1) if area else None,
                 "dogs_per_1k": per_k(total(dogs)),
@@ -325,7 +366,9 @@ def main():
                 "rats_per_1k": per_k(total(rats)),
                 "park_dist_m": acc.get("park_dist_m"),
                 "subway_dist_m": acc.get("subway_dist_m"),
-                "felonies_per_1k": per_k(acc.get("felonies", 0)),
+                "felonies_per_1k": per_k(felonies),
+                "felonies_per_1k_day": round(1000 * felonies / day_pop, 2) if day_pop >= 500 else None,
+                "felonies_per_km2": round(felonies / area, 1) if area else None,
             },
             "geometry": geom,
         })
@@ -336,6 +379,7 @@ def main():
             "built": today.isoformat(),
             "complaints_window": [start.isoformat(), end.isoformat()],
             "crime_window": [crime_start.isoformat(), crime_end.isoformat()],
+            "lodes_year": LODES_YEAR,
             "dog_license_extract_year": year,
             "sources": {**{k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
                         "subway": f"https://data.ny.gov/d/{SUBWAY}"},

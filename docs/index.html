@@ -95,6 +95,10 @@ h2 {
 }
 .factor label { font-weight: 600; font-size: .92rem; }
 .factor .hint { grid-column: 2 / 4; font-size: .78rem; color: var(--ink-3); margin-top: -6px; }
+.modes { grid-column: 2 / 4; display: flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; margin: 2px 0 8px; }
+.modes button { flex: 1; font: 500 .76rem var(--body); color: var(--ink-2); background: transparent; border: 0; padding: 4px 6px; cursor: pointer; }
+.modes button + button { border-left: 1px solid var(--rule); }
+.modes button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
 .factor output { font: 500 .85rem var(--mono); text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 input[type="range"] { grid-column: 2 / 4; width: 100%; accent-color: var(--ink); margin: 0; }
 input[type="range"]:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -242,7 +246,17 @@ const FACTORS = [
   { key: "quiet", letter: "Q", name: "Quiet", field: "noise_addrs_per_1k", dir: -1, unit: "per 1k people", raw: "noise_addresses", hint: "Fewer addresses with 311 noise complaints, last 12 months" },
   { key: "rats", letter: "R", name: "No rats", field: "rats_per_1k", dir: -1, unit: "per 1k people", raw: "rat_calls", hint: "Fewer 311 rodent complaints per 1,000 residents" },
   { key: "parks", letter: "P", name: "Parks", field: "park_dist_m", dir: -1, unit: "m to a park", extra: (p) => `${p.park_walk_pct}% within 400 m`, hint: "Closer to a park of 1+ acre, on average across the ZIP" },
-  { key: "crime", letter: "C", name: "Low crime", field: "felonies_per_1k", dir: -1, unit: "felonies per 1k people", extra: (p) => `${fmt(p.misdemeanors)} misdemeanors`, hint: "Fewer reported felonies per 1,000 residents (NYPD, last 12 months)" },
+  { key: "crime", letter: "C", name: "Low crime", dir: -1, modes: [
+    { id: "day", label: "Daytime pop.", field: "felonies_per_1k_day", unit: "felonies per 1k daytime pop.",
+      extra: (p) => `${fmt(p.felonies)} felonies, ${fmt(p.day_pop)} people by day`,
+      hint: "Fewer felonies per 1,000 people here by day: residents who stay plus commuters who work here" },
+    { id: "res", label: "Residents", field: "felonies_per_1k", unit: "felonies per 1k residents",
+      extra: (p) => `${fmt(p.felonies)} felonies, ${fmt(p.misdemeanors)} misdemeanors`,
+      hint: "Fewer felonies per 1,000 residents. Business districts with few residents look worst" },
+    { id: "area", label: "Per km²", field: "felonies_per_km2", unit: "felonies per km²",
+      extra: (p) => `${fmt(p.felonies)} felonies, ${fmt(p.misdemeanors)} misdemeanors`,
+      hint: "Fewer felonies per km², however many people are there" },
+  ] },
   { key: "subway", letter: "S", name: "Subway", field: "subway_dist_m", dir: -1, unit: "m to a station", extra: (p) => `${p.subway_walk_pct}% within 800 m`, hint: "Closer to a subway or Staten Island Railway station" },
 ];
 const PRESETS = {
@@ -267,6 +281,16 @@ Object.keys(PRESETS).forEach((name) => {
   b.onclick = () => { weights = { ...PRESETS[name] }; syncSliders(); update(); };
   presetsEl.append(b);
 });
+// Factors with several ways to measure them (crime) copy the chosen mode's fields onto the factor.
+function applyMode(f, id) {
+  const m = f.modes.find((x) => x.id === id) || f.modes[0];
+  Object.assign(f, { mode: m.id, field: m.field, unit: m.unit, extra: m.extra, hint: m.hint });
+}
+FACTORS.filter((f) => f.modes).forEach((f) => {
+  let saved = null;
+  try { saved = localStorage.getItem("mappiness-mode-" + f.key); } catch (e) {}
+  applyMode(f, saved);
+});
 const factorsEl = document.getElementById("factors");
 FACTORS.forEach((f) => {
   const row = document.createElement("div");
@@ -274,8 +298,20 @@ FACTORS.forEach((f) => {
   row.innerHTML = `<span class="bullet" style="background:var(--b-${f.key});color:${f.key === "crime" ? "#1c1a10" : "#fff"}" aria-hidden="true">${f.letter}</span>
     <label for="w-${f.key}">${f.name}</label><output id="o-${f.key}" for="w-${f.key}"></output>
     <input type="range" id="w-${f.key}" min="0" max="10" step="1">
-    <span class="hint">${f.hint}</span>`;
+    ${f.modes ? `<div class="modes" role="group" aria-label="Measure ${f.name.toLowerCase()} per">${f.modes.map((m) =>
+      `<button type="button" id="mode-${f.key}-${m.id}" data-mode="${m.id}">${m.label}</button>`).join("")}</div>` : ""}
+    <span class="hint" id="h-${f.key}">${f.hint}</span>`;
   factorsEl.append(row);
+  row.querySelectorAll(".modes button").forEach((b) => {
+    b.setAttribute("aria-pressed", b.dataset.mode === f.mode);
+    b.onclick = () => {
+      applyMode(f, b.dataset.mode);
+      try { localStorage.setItem("mappiness-mode-" + f.key, f.mode); } catch (e) {}
+      row.querySelectorAll(".modes button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.mode === f.mode));
+      document.getElementById("h-" + f.key).textContent = f.hint;
+      percentiles(); update();
+    };
+  });
   row.querySelector("input").addEventListener("input", (e) => { weights[f.key] = +e.target.value; update(); });
 });
 function syncSliders() {
@@ -521,9 +557,11 @@ fetch("data/mappiness.geojson").then((r) => {
     <a href="https://data.ny.gov/d/39hk-dx4f" target="_blank" rel="noopener">MTA Subway Stations</a>,
     <a href="https://data.cityofnewyork.us/d/qgea-i56i" target="_blank" rel="noopener">NYPD Complaints</a>
     (${(meta.crime_window || [])[0]} to ${(meta.crime_window || [])[1]}),
+    <a href="https://lehd.ces.census.gov/data/#lodes" target="_blank" rel="noopener">Census LODES</a>,
     <a href="https://data.cityofnewyork.us/d/pri4-ifjk" target="_blank" rel="noopener">MODZCTA</a>.
     Park and subway distances are straight-line, measured on a 50 m grid; walking routes are longer.
-    Crime is per resident, so business districts with few residents and many visitors, such as Midtown, look worse than they feel.`;
+    Crime can be measured per resident, per daytime population (residents plus commuters, from Census LODES ${meta.lodes_year} jobs data) or per km².
+    Tourists and other visitors aren't in any of them.`;
 }).catch((e) => {
   document.getElementById("map").innerHTML = `<div class="status">Couldn't load data/mappiness.geojson (${e.message}). Run <code>python3 pipeline/build.py</code> to build it.</div>`;
 });
