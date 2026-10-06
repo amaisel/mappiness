@@ -9,9 +9,9 @@
 | **F** | Restaurants | open restaurants per km² | [DOHMH Restaurant Inspections](https://data.cityofnewyork.us/d/43nn-pn8j) |
 | **Q** | Quiet | *fewer* distinct addresses with 311 noise complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
 | **R** | No rats | *fewer* 311 rodent complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
-| **P** | Parks | *shorter* average distance to a park of 1+ acre | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve) |
+| **P** | Parks | *shorter* distance from the average home to a park of 1+ acre | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve), [PLUTO](https://data.cityofnewyork.us/d/64uk-42ks) |
 | **C** | Low crime | *fewer* reported felonies (trailing 12 months) per 1,000 daytime population, per 1,000 residents, or per km², which you pick on the page | [NYPD Complaints, current](https://data.cityofnewyork.us/d/5uac-w243) + [historic](https://data.cityofnewyork.us/d/qgea-i56i); [Census LODES](https://lehd.ces.census.gov/data/#lodes) for jobs |
-| **S** | Subway | *shorter* average distance to a subway or Staten Island Railway station | [MTA Subway Stations](https://data.ny.gov/d/39hk-dx4f) |
+| **S** | Subway | *shorter* distance from the average home to a subway or Staten Island Railway station | [MTA Subway Stations](https://data.ny.gov/d/39hk-dx4f) |
 
 Boundaries and population estimates come from [Modified ZIP Code Tabulation Areas (MODZCTA)](https://data.cityofnewyork.us/d/pri4-ifjk). Each ZIP is labeled with the neighborhood that holds most of its street trees.
 
@@ -39,9 +39,25 @@ Crime has three measures, chosen with a toggle under the Low crime slider:
 
 ### Park and subway distances
 
-`pipeline/access.py` draws the city on a 50 m grid. It fills in every ZIP and every qualifying park, marks every station, and runs a distance transform so each grid cell knows how far it is to the nearest park or station. A ZIP's figure is the average over its cells, leaving out park land itself: the question is how far people are from a park, and a ZIP shouldn't score well just for containing one.
+`pipeline/access.py` draws the city on a 50 m grid. It fills in every ZIP and every qualifying park, marks every station, and runs a distance transform so each grid cell knows how far it is to the nearest park or station. A ZIP's figure is the average over its **homes**: residential units from [PLUTO](https://data.cityofnewyork.us/d/64uk-42ks), the city's tax-lot database, totaled per tax block and ZIP (3.7 million units). Weighting by homes matters. An earlier version averaged over all land, so power plants, rail yards and industrial waterfront counted as much as apartment blocks. Moving to homes lifted Park Slope's park percentile from 21 to 56 and Greenpoint's from 22 to 72.
 
 A park qualifies if it is at least 1 acre and is a place you'd actually go: a flagship, community or neighborhood park, nature area, playground, ballfield, waterfront park, historic house park or garden. Parkway margins, traffic triangles, medians and lots don't count. The distance search runs across the whole city, so a park just over a ZIP line counts for the neighbors. That matters because ZIP boundaries usually leave out big parks; Prospect Park sits outside the Park Slope ZIP. The card on each ZIP also shows the share of the ZIP within 400 m of a park (about a 5-minute walk) and within 800 m of a station (about 10 minutes).
+
+### How sure are these numbers?
+
+The source counts are solid, and each checks out against an independent total. The scores depend more on choices about how to measure, and some sources carry known biases.
+
+| Factor | Data | Main uncertainty |
+|---|---|---|
+| Restaurants | Current, open restaurants only | Per km² of the whole ZIP, so industrial land dilutes it |
+| Subway | Exact station locations | Straight-line, not walking routes or service frequency |
+| Parks | Rasterized park area is 103 km² against 104 km² of listed acreage | The park definition: allowing parks of 0.5 acre or any size moves the median ZIP 6–8 percentile points (rank correlation 0.92–0.95). Nearest-park distance ignores park size, so a ZIP on the edge of a big park, like Astoria, can still rank low |
+| Low crime | Totals reconcile to the source within 0.05% | The denominator (residents, daytime population or km²) changes rankings more than anything else; reporting and enforcement patterns |
+| Street trees | Complete census, but from 2015 | Age, and per km² of the whole ZIP |
+| Quiet, No rats | Complete 311 records | Measures who calls 311, not only noise or rats; one building can generate tens of thousands of calls |
+| Dogs | Licensed dogs only | Licensing is far from universal, and compliance likely varies by neighborhood |
+
+Population figures (2014–2018 ACS) carry their own margins of error, especially in small ZIPs.
 
 ## Run it
 

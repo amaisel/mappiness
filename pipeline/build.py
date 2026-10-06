@@ -38,6 +38,7 @@ DATASETS = {
     "parks": "enfh-gkve",  # Parks Properties
     "crime": "5uac-w243",  # NYPD Complaint Data Current (Year To Date)
     "crime_history": "qgea-i56i",  # NYPD Complaint Data Historic
+    "pluto": "64uk-42ks",  # Primary Land Use Tax Lot Output (PLUTO)
 }
 LODES_YEAR = 2023  # latest year in LODES 8.4
 NYC_COUNTIES = {"36005", "36047", "36061", "36081", "36085"}  # Bronx, Kings, New York, Queens, Richmond
@@ -301,12 +302,21 @@ def main():
     print(f"Fetching Census LODES {LODES_YEAR} jobs for daytime population…", file=sys.stderr)
     jobs = lodes_points(LODES_YEAR, rf)
 
+    print("Fetching homes (PLUTO residential units by tax block and ZIP)…", file=sys.stderr)
+    homes = [(float(r["lon"]), float(r["lat"]), int(float(r["units"]))) for r in soql(
+        DATASETS["pluto"], refresh=rf,
+        select="borough, block, sum(latitude * unitsres) / sum(unitsres) as lat, "
+               "sum(longitude * unitsres) / sum(unitsres) as lon, sum(unitsres) as units",
+        # Group by ZIP too: some tax blocks (all of Battery Park City) span several ZIPs.
+        where="unitsres > 0 AND latitude IS NOT NULL", group="borough, block, zipcode", limit=100000)]
+
     print("Measuring park and subway access on a 50 m grid…", file=sys.stderr)
     real_zips = [f for f in zips["features"] if f["properties"]["modzcta"] != "99999" and f.get("geometry")]
     reach = access.zip_access(
         real_zips,
         [access.multipolygon(f["geometry"]) for f in parks["features"] if f.get("geometry")],
         [(float(s["gtfs_longitude"]), float(s["gtfs_latitude"])) for s in stations],
+        homes=homes,
         tallies={**crimes, **jobs},
     )
 
@@ -352,6 +362,7 @@ def main():
                 "noise_addresses": int(total(noise_addrs)),
                 "rat_calls": int(total(rats)),
                 "stations": acc.get("stations", 0),
+                "homes": acc.get("homes", 0),
                 "park_walk_pct": acc.get("park_walk_pct"),
                 "subway_walk_pct": acc.get("subway_walk_pct"),
                 "felonies": acc.get("felonies", 0),
