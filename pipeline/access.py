@@ -148,17 +148,20 @@ def multipolygon(geom):
     return geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
 
 
-def zip_access(zip_features, parks, stations, tallies=None, park_walk_m=400, transit_walk_m=800):
+def zip_access(zip_features, parks, stations, homes=None, tallies=None, park_walk_m=400, transit_walk_m=800):
     """Per-ZIP park and subway access, plus point tallies.
 
     zip_features: GeoJSON features with a "modzcta" property.
     parks: list of MultiPolygon coordinate arrays.
     stations: list of (lon, lat).
+    homes: optional (lon, lat, units) points saying where people live. When
+        given, distances are averaged over homes, so a ZIP's power plant or
+        rail yard doesn't count as much as its apartment blocks.
     tallies: optional {name: iterable of (lon, lat, weight)}; each ZIP gets the
         summed weight of the points that fall inside it under that name.
 
-    Distances are averaged over each ZIP's non-park cells, i.e. the places
-    people actually live and work, so a ZIP isn't rewarded for being a park.
+    Without homes, distances are averaged over each ZIP's non-park cells, so a
+    ZIP isn't rewarded for being a park.
     """
     grid = Grid(bbox_of(zip_features))
     zip_ids = [f["properties"]["modzcta"] for f in zip_features]
@@ -193,6 +196,13 @@ def zip_access(zip_features, parks, stations, tallies=None, park_walk_m=400, tra
         if dropped:
             print(f"    {name}: {dropped:,} outside every ZIP (parks, water, airports)", file=sys.stderr)
 
+    home = {}
+    for lon, lat, units in homes or ():
+        rc = grid.cell(lon, lat)
+        if rc:
+            i = rc[0] * grid.w + rc[1]
+            home[i] = home.get(i, 0) + units
+
     to_park = grid.distance(park)
     to_stop = grid.distance(stop)
 
@@ -211,15 +221,34 @@ def zip_access(zip_features, parks, stations, tallies=None, park_walk_m=400, tra
         near_park[k] += to_park[i] <= park_walk_m
         near_stop[k] += to_stop[i] <= transit_walk_m
 
+    # The same sums again, weighted by homes. A home geocoded into a park or a
+    # gap between ZIPs is assigned to the nearest ZIP like any other point.
+    units, w_park, w_stop, w_near_park, w_near_stop = [0] * n, [0.0] * n, [0.0] * n, [0] * n, [0] * n
+    for i, u in home.items():
+        r, c = divmod(i, grid.w)
+        k = nearest_zone(grid, zone, grid.west + (c + 0.5) * grid.dx, grid.north - (r + 0.5) * grid.dy)
+        if k is None:
+            continue
+        units[k] += u
+        w_park[k] += u * to_park[i]
+        w_stop[k] += u * to_stop[i]
+        w_near_park[k] += u * (to_park[i] <= park_walk_m)
+        w_near_stop[k] += u * (to_stop[i] <= transit_walk_m)
+
     out = {}
     for k, z in enumerate(zip_ids):
-        if not cells[k]:
+        if units[k]:
+            sp, ss, np_, ns, wt = w_park[k], w_stop[k], w_near_park[k], w_near_stop[k], units[k]
+        elif cells[k]:
+            sp, ss, np_, ns, wt = sum_park[k], sum_stop[k], near_park[k], near_stop[k], cells[k]
+        else:
             continue
         out[z] = {
-            "park_dist_m": round(sum_park[k] / cells[k]),
-            "park_walk_pct": round(100 * near_park[k] / cells[k], 1),
-            "subway_dist_m": round(sum_stop[k] / cells[k]),
-            "subway_walk_pct": round(100 * near_stop[k] / cells[k], 1),
+            "homes": units[k],
+            "park_dist_m": round(sp / wt),
+            "park_walk_pct": round(100 * np_ / wt, 1),
+            "subway_dist_m": round(ss / wt),
+            "subway_walk_pct": round(100 * ns / wt, 1),
             "stations": n_stations.get(k, 0),
             **{name: tally[k] for name, tally in counts.items()},
         }
