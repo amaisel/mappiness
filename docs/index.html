@@ -31,6 +31,8 @@
   --b-food: #c23b4e;
   --b-quiet: #3a5fb0;
   --b-rats: #6b6f78;
+  --b-parks: #138a7e;
+  --b-subway: #8e3fa8;
   --display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -126,6 +128,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   position: absolute; right: 20px; top: 20px; width: 300px; max-width: calc(100% - 40px);
   background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px;
   box-shadow: 0 6px 24px rgba(0,0,0,.08); display: flex; flex-direction: column; gap: 10px;
+  max-height: calc(100% - 40px); overflow-y: auto;
 }
 .card .head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 .card h3 { margin: 0; font-family: var(--display); font-stretch: 100%; font-weight: 800; font-size: 1.3rem; line-height: 1.1; }
@@ -165,7 +168,7 @@ footer a { color: var(--ink-2); }
   <aside>
     <header>
       <h1>Mappiness<small>NYC, ZIP by ZIP</small></h1>
-      <p class="lede">Score every ZIP code in the city on five things NYC Open Data can measure. Drag the sliders to say what matters to you and the map re-ranks.</p>
+      <p class="lede">Score every ZIP code in the city on seven things NYC and MTA open data can measure. Drag the sliders to say what matters to you and the map re-ranks.</p>
     </header>
 
     <section>
@@ -208,13 +211,16 @@ const FACTORS = [
   { key: "food", letter: "F", name: "Restaurants", field: "food_per_km2", dir: 1, unit: "per km²", raw: "restaurants", hint: "Open restaurants per km² (DOHMH inspections)" },
   { key: "quiet", letter: "Q", name: "Quiet", field: "noise_addrs_per_1k", dir: -1, unit: "per 1k people", raw: "noise_addresses", hint: "Fewer addresses with 311 noise complaints, last 12 months" },
   { key: "rats", letter: "R", name: "No rats", field: "rats_per_1k", dir: -1, unit: "per 1k people", raw: "rat_calls", hint: "Fewer 311 rodent complaints per 1,000 residents" },
+  { key: "parks", letter: "P", name: "Parks", field: "park_dist_m", dir: -1, unit: "m to a park", extra: (p) => `${p.park_walk_pct}% within 400 m`, hint: "Closer to a park of 1+ acre, on average across the ZIP" },
+  { key: "subway", letter: "S", name: "Subway", field: "subway_dist_m", dir: -1, unit: "m to a station", extra: (p) => `${p.subway_walk_pct}% within 800 m`, hint: "Closer to a subway or Staten Island Railway station" },
 ];
 const PRESETS = {
-  "Balanced": { trees: 5, dogs: 5, food: 5, quiet: 5, rats: 5 },
-  "Light sleeper": { trees: 3, dogs: 0, food: 1, quiet: 10, rats: 3 },
-  "Foodie": { trees: 1, dogs: 0, food: 10, quiet: 1, rats: 4 },
-  "Dog person": { trees: 6, dogs: 10, food: 1, quiet: 2, rats: 2 },
-  "Nature first": { trees: 10, dogs: 3, food: 0, quiet: 5, rats: 3 },
+  "Balanced": { trees: 5, dogs: 5, food: 5, quiet: 5, rats: 5, parks: 5, subway: 5 },
+  "Light sleeper": { trees: 3, dogs: 0, food: 1, quiet: 10, rats: 3, parks: 4, subway: 2 },
+  "Foodie": { trees: 1, dogs: 0, food: 10, quiet: 1, rats: 4, parks: 1, subway: 6 },
+  "Dog person": { trees: 6, dogs: 10, food: 1, quiet: 2, rats: 2, parks: 8, subway: 2 },
+  "Nature first": { trees: 10, dogs: 3, food: 0, quiet: 5, rats: 3, parks: 10, subway: 0 },
+  "Car-free": { trees: 2, dogs: 0, food: 5, quiet: 2, rats: 3, parks: 4, subway: 10 },
 };
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 let weights = { ...PRESETS.Balanced };
@@ -328,10 +334,10 @@ function showCard(d, pinned) {
     <dl>${FACTORS.map((f) => {
       const pct = d.pct[f.key];
       return `<dt><span class="mini" style="background:var(--b-${f.key})" aria-hidden="true">${f.letter}</span>
-        <span class="what"><b>${f.name}</b><em>${fmt1(p[f.field])} ${f.unit} · ${fmt(p[f.raw])} total</em></span></dt>
+        <span class="what"><b>${f.name}</b><em>${f.field.endsWith("_m") ? fmt(p[f.field]) : fmt1(p[f.field])} ${f.unit} · ${f.extra ? f.extra(p) : fmt(p[f.raw]) + " total"}</em></span></dt>
         <dd class="pct" style="margin:0">${pct == null ? "n/a" : Math.round(pct)}<span class="track"><span class="fill" style="display:block;width:${pct ?? 0}%"></span></span></dd>`;
     }).join("")}</dl>
-    ${pinned ? `<p class="note">Bars show the percentile: higher is happier, so Quiet and No rats are inverted.</p>` : ""}`;
+    ${pinned ? `<p class="note">Bars show the percentile: higher is happier, so Quiet, No rats and both distances are inverted.</p>` : ""}`;
   if (pinned) {
     const x = document.createElement("button");
     x.className = "x"; x.type = "button"; x.setAttribute("aria-label", "Close"); x.textContent = "×";
@@ -396,7 +402,10 @@ fetch("data/mappiness.geojson").then((r) => {
     <a href="https://data.cityofnewyork.us/d/nu7n-tubp" target="_blank" rel="noopener">Dog Licensing</a>,
     <a href="https://data.cityofnewyork.us/d/43nn-pn8j" target="_blank" rel="noopener">Restaurant Inspections</a>,
     <a href="https://data.cityofnewyork.us/d/erm2-nwe9" target="_blank" rel="noopener">311 Service Requests</a>,
-    <a href="https://data.cityofnewyork.us/d/pri4-ifjk" target="_blank" rel="noopener">MODZCTA</a>.`;
+    <a href="https://data.cityofnewyork.us/d/enfh-gkve" target="_blank" rel="noopener">Parks Properties</a>,
+    <a href="https://data.ny.gov/d/39hk-dx4f" target="_blank" rel="noopener">MTA Subway Stations</a>,
+    <a href="https://data.cityofnewyork.us/d/pri4-ifjk" target="_blank" rel="noopener">MODZCTA</a>.
+    Park and subway distances are straight-line, measured on a 50 m grid; walking routes are longer.`;
 }).catch((e) => {
   document.getElementById("map").innerHTML = `<div class="status">Couldn't load data/mappiness.geojson (${e.message}). Run <code>python3 pipeline/build.py</code> to build it.</div>`;
 });
