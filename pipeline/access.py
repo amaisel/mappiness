@@ -13,6 +13,7 @@ import sys
 from array import array
 
 CELL_M = 50.0
+ACRE_M2 = 4046.86
 LAT0 = 40.7  # NYC's latitude, for the local equirectangular projection
 M_PER_DEG_Y = 110_570.0
 M_PER_DEG_X = 111_320.0 * math.cos(math.radians(LAT0))
@@ -141,6 +142,30 @@ class Grid:
         return sx, sy, d2
 
 
+def area_points(grid, polygons, fine_m=10.0):
+    """Polygon area as (lon, lat, acres) points, one per grid cell it touches.
+
+    Each polygon is rasterized on a fine local grid and its fine cells are
+    summed into the coarse grid's cells, so a cell that is 30% playground
+    carries 30% of a cell's acres instead of all or nothing.
+    """
+    acres = {}
+    fine_acres = fine_m * fine_m / ACRE_M2
+    for coords in polygons:
+        xs = [x for poly in coords for x, _ in poly[0]]
+        ys = [y for poly in coords for _, y in poly[0]]
+        local = Grid((min(xs), min(ys), max(xs), max(ys)), cell_m=fine_m)
+        mask = bytearray(local.n)
+        local.burn(mask, coords, 1)
+        for j in range(local.n):
+            if mask[j]:
+                r, c = divmod(j, local.w)
+                rc = grid.cell(local.west + (c + 0.5) * local.dx, local.north - (r + 0.5) * local.dy)
+                if rc:
+                    acres[rc] = acres.get(rc, 0.0) + fine_acres
+    return [(grid.west + (c + 0.5) * grid.dx, grid.north - (r + 0.5) * grid.dy, a) for (r, c), a in acres.items()]
+
+
 def edge_points(polygons, spacing_m=20.0):
     """Points every spacing_m along every ring of the given MultiPolygons."""
     for coords in polygons:
@@ -226,7 +251,7 @@ def multipolygon(geom):
 
 
 def zip_access(zip_features, parks, stations, homes, tallies=None, nearby=None,
-               park_walk_m=400, transit_walk_m=800):
+               park_walk_m=400, transit_walk_m=800, park_acres_m=800):
     """Per-ZIP park and subway access, plus point tallies.
 
     zip_features: GeoJSON features with a "modzcta" property.
@@ -239,6 +264,10 @@ def zip_access(zip_features, parks, stations, homes, tallies=None, nearby=None,
         summed weight of the points that fall inside it under that name.
     nearby: optional {name: (points, radius_m)}; each ZIP gets the average,
         over its homes, of how many points lie within radius_m of a home.
+
+    Park access comes two ways: distance to the nearest park edge, and
+    "park_acres_near", the acres of parkland within park_acres_m of a home,
+    which credits a big park more than a pocket playground.
     """
     grid = Grid(bbox_of(zip_features))
     zip_ids = [f["properties"]["modzcta"] for f in zip_features]
@@ -295,8 +324,11 @@ def zip_access(zip_features, parks, stations, homes, tallies=None, nearby=None,
         home[i] = home.get(i, 0) + u
         home_zone[i] = k
 
+    # Park land as points: one per 50 m cell, weighted by the acres of park in it.
+    park_cells = area_points(grid, parks)
+
     near = {}
-    for name, (points, radius_m) in (nearby or {}).items():
+    for name, (points, radius_m) in {**(nearby or {}), "park_acres_near": (park_cells, park_acres_m)}.items():
         sums = [0.0] * n
         for i, count in disk_counts(grid, points, radius_m, home).items():
             k = home_zone[i]

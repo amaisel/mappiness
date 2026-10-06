@@ -9,7 +9,7 @@
 | **F** | Restaurants | open restaurants within 800 m (about a 10-minute walk) of the average home | [DOHMH Restaurant Inspections](https://data.cityofnewyork.us/d/43nn-pn8j), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
 | **Q** | Quiet | *fewer* distinct addresses with 311 noise complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
 | **R** | No rats | *fewer* 311 rodent complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
-| **P** | Parks | *shorter* distance from the average home to a park, playground or garden of any size | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
+| **P** | Parks | *more* acres of parkland within 800 m of the average home (default), or *shorter* distance to the nearest park, playground or garden of any size, which you pick on the page | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
 | **C** | Low crime | *fewer* reported felonies (trailing 12 months) per 1,000 daytime population, per 1,000 residents, or per km², which you pick on the page | [NYPD Complaints, current](https://data.cityofnewyork.us/d/5uac-w243) + [historic](https://data.cityofnewyork.us/d/qgea-i56i); [Census LODES](https://lehd.ces.census.gov/data/#lodes) for jobs |
 | **S** | Subway | *shorter* distance from the average home to a subway or Staten Island Railway station | [MTA Subway Stations](https://data.ny.gov/d/39hk-dx4f), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
 
@@ -44,7 +44,12 @@ These four factors are measured from where people live, not across a ZIP's whole
 - **Homes:** 2020 Census housing units by census block plus net units completed since, from City Planning's [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay): 3.8 million units, each block placed at its Census internal point. City tax-lot data (PLUTO) agrees ZIP by ZIP (r = 0.989), but it roughly doubles the units at large complexes such as Roosevelt Island and Starrett City.
 - **Street trees:** every living tree within 200 m of the home, about your block and the next ones over.
 - **Restaurants:** every open restaurant within 800 m, about a 10-minute walk. About 3% of restaurants have no coordinates, mostly airport terminals and new permits; they're left out.
-- **Parks and subway:** straight-line distance from the home to the nearest park edge (zero inside a park) or station. Any park, playground, ballfield, nature area, waterfront park, historic house park or garden counts, whatever its size. Parkway margins, traffic triangles, medians and lots don't.
+- **Parks**, two measures chosen with a toggle under the slider:
+  - **Acres nearby** (default): acres of parkland within 800 m (about a 10-minute walk) of the home, so a big park counts for more than a pocket playground. Each 50 m cell carries the share of it that is park, measured on a 10 m sub-grid.
+  - **Nearest park:** straight-line distance to the nearest park edge (zero inside a park).
+
+  Any park, playground, ballfield, nature area, beach, waterfront park, historic house park or garden counts, whatever its size. Parkway margins, traffic triangles, medians and lots don't. The two measures can disagree. Central Astoria (11103) has a small playground within about 330 m of the typical home, but only 3.5 acres of park within 800 m, because Astoria Park is about 1.5 km away. Flatbush is the reverse: far from small parks but within reach of Prospect Park.
+- **Subway:** straight-line distance from the home to the nearest subway or Staten Island Railway station.
 
 `pipeline/access.py` draws the city on a 50 m grid. Distances use a vector-propagation distance transform: every cell learns the location of its nearest park edge (sampled every 20 m) or station, and each home's distance is measured from its own location to that point. Counts sum the trees or restaurants in a disk of cells around each home. Searches run citywide, so a park or restaurant just over a ZIP line counts for the neighbors. That matters because ZIP boundaries usually leave out big parks; Prospect Park sits outside the Park Slope ZIP.
 
@@ -56,7 +61,7 @@ Each ZIP's figure is the average over its homes, weighted by units. The card als
 
 - **Totals:** every live street tree (652,173) is placed, along with 97% of restaurants and 3.8 million housing units, matching counts from the source APIs.
 - **Placement:** ZIPs assigned from coordinates agree with the address ZIPs in the tree and restaurant data (r = 0.999 and 0.995), and housing units agree with a second source, PLUTO (r = 0.989).
-- **Grid math:** for 300 random homes, the grid's distances match an exact search over the raw park outlines and station points to within 2 m typically (20 m for 90% of homes), and its tree and restaurant counts are within 3% and 0.5% of exact counts.
+- **Grid math:** for 300 random homes, the grid's distances match an exact search over the raw park outlines and station points to within 2 m typically (20 m for 90% of homes), and its tree and restaurant counts are within 3% and 0.5% of exact counts. Park area on the grid totals within 1.1% of the listed acreage, and park acres within 800 m are within 0.2 acres (1.3%) of a 10 m recalculation typically, and 1.5 acres for 90% of homes.
 
 The scores depend more on choices about how to measure, and some sources carry known biases.
 
@@ -64,7 +69,7 @@ The scores depend more on choices about how to measure, and some sources carry k
 |---|---|---|
 | Restaurants | Current, open restaurants only | The 800 m radius; counts every kind of food service equally |
 | Subway | Exact station locations | Straight-line, not walking routes or service frequency |
-| Parks | Rasterized park area is 103 km² against 104 km² of listed acreage | The park definition: a 1-acre minimum instead of any size moves the median ZIP 6–8 percentile points (rank correlation 0.92–0.95). Nearest-park distance ignores park size, so a neighborhood on the edge of a big park, like Astoria, still ranks only middling |
+| Parks | Park area on the grid is within 1.1% of listed acreage | Which measure you pick: acres nearby and nearest park often rank a ZIP differently. NYC Parks land only, so federal parkland (Jacob Riis, Floyd Bennett Field) and private spaces don't count |
 | Low crime | Totals reconcile to the source within 0.05% | The denominator (residents, daytime population or km²) changes rankings more than anything else; reporting and enforcement patterns |
 | Street trees | Complete census, but from 2015 | Age: a decade of plantings and removals is missing |
 | Quiet, No rats | Complete 311 records | Measures who calls 311, not only noise or rats; one building can generate tens of thousands of calls |
