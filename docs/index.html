@@ -245,7 +245,14 @@ const FACTORS = [
   { key: "food", letter: "F", name: "Restaurants", field: "food_near_home", dir: 1, unit: "within 800 m of home", extra: (p) => `${fmt(p.restaurants)} in the ZIP`, hint: "Open restaurants within 800 m, about a 10-minute walk, of the typical home" },
   { key: "quiet", letter: "Q", name: "Quiet", field: "noise_addrs_per_1k", dir: -1, unit: "per 1k people", raw: "noise_addresses", hint: "Fewer addresses with 311 noise complaints, last 12 months" },
   { key: "rats", letter: "R", name: "No rats", field: "rats_per_1k", dir: -1, unit: "per 1k people", raw: "rat_calls", hint: "Fewer 311 rodent complaints per 1,000 residents" },
-  { key: "parks", letter: "P", name: "Parks", field: "park_dist_m", dir: -1, unit: "m to a park", extra: (p) => `${p.park_walk_pct}% of homes within 400 m`, hint: "Closer to a park, playground or garden of any size, averaged over the ZIP's homes" },
+  { key: "parks", letter: "P", name: "Parks", modes: [
+    { id: "acres", label: "Acres nearby", field: "park_acres_near", dir: 1, unit: "park acres within 800 m",
+      extra: (p) => `nearest park ${fmt(p.park_dist_m)} m away`,
+      hint: "More parkland within 800 m, about a 10-minute walk, of the typical home. Big parks count for more" },
+    { id: "near", label: "Nearest park", field: "park_dist_m", dir: -1, unit: "m to a park",
+      extra: (p) => `${p.park_walk_pct}% of homes within 400 m`,
+      hint: "Closer to a park, playground or garden of any size, averaged over the ZIP's homes" },
+  ] },
   { key: "crime", letter: "C", name: "Low crime", dir: -1, modes: [
     { id: "day", label: "Daytime pop.", field: "felonies_per_1k_day", unit: "felonies per 1k daytime pop.",
       extra: (p) => `${fmt(p.felonies)} felonies, ${fmt(p.day_pop)} people by day`,
@@ -284,7 +291,7 @@ Object.keys(PRESETS).forEach((name) => {
 // Factors with several ways to measure them (crime) copy the chosen mode's fields onto the factor.
 function applyMode(f, id) {
   const m = f.modes.find((x) => x.id === id) || f.modes[0];
-  Object.assign(f, { mode: m.id, field: m.field, unit: m.unit, extra: m.extra, hint: m.hint });
+  Object.assign(f, { mode: m.id, field: m.field, unit: m.unit, extra: m.extra, hint: m.hint, dir: m.dir ?? f.dir });
 }
 FACTORS.filter((f) => f.modes).forEach((f) => {
   let saved = null;
@@ -456,7 +463,7 @@ function showCard(d, pinned) {
         <span class="what"><b>${f.name}</b><em>${f.field.endsWith("_m") ? fmt(p[f.field]) : fmt1(p[f.field])} ${f.unit} · ${f.extra ? f.extra(p) : fmt(p[f.raw]) + " total"}</em></span></dt>
         <dd class="pct" style="margin:0">${pct == null ? "n/a" : Math.round(pct)}<span class="track"><span class="fill" style="display:block;width:${pct ?? 0}%"></span></span></dd>`;
     }).join("")}</dl>
-    ${pinned ? `<p class="note">Bars show the percentile: higher is happier, so Quiet, No rats, Low crime and both distances are inverted.</p>` : ""}`;
+    ${pinned ? `<p class="note">Bars show the percentile: higher is happier, so Quiet, No rats, Low crime and distances are inverted.</p>` : ""}`;
   if (pinned) {
     const x = document.createElement("button");
     x.className = "x"; x.type = "button"; x.setAttribute("aria-label", "Close"); x.textContent = "×";

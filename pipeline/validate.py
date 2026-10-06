@@ -182,6 +182,37 @@ def main():
     passed &= report("distance to nearest station", pct(stop_err, 0.9) < 25,
                      f"median error {pct(stop_err, 0.5):.0f} m, 90th percentile {pct(stop_err, 0.9):.0f} m")
 
+    # park acres within 800 m: the pipeline's 50 m cells vs a 10 m re-rasterization around each home
+    types = ", ".join(f"'{t}'" for t in build.PARK_TYPES)
+    listed = float(build.soql(build.DATASETS["parks"], select="sum(acres) as a", where=f"typecategory in ({types})")[0]["a"])
+    park_cells = access.area_points(grid, parks)
+    rastered = sum(a for *_, a in park_cells)
+    passed &= report("park area on the grid", abs(rastered / listed - 1) < 0.05,
+                     f"{rastered:,.0f} acres rasterized vs {listed:,.0f} listed ({100 * (rastered / listed - 1):+.1f}%)")
+    radius = 800
+    few = sample[:40]
+    fast = access.disk_counts(grid, park_cells, radius, {center(lon, lat)[1] for lon, lat, _ in few})
+    boxes = [(coords, (min(x for poly in coords for x, _ in poly[0]), min(y for poly in coords for _, y in poly[0]),
+                       max(x for poly in coords for x, _ in poly[0]), max(y for poly in coords for _, y in poly[0])))
+             for coords in parks]
+    errs = []
+    for lon, lat, _ in few:
+        (cx, cy), i = center(lon, lat)
+        dx, dy = (radius + 20) / M_X, (radius + 20) / M_Y
+        fine = access.Grid((cx - dx, cy - dy, cx + dx, cy + dy), cell_m=10)
+        mask = bytearray(fine.n)
+        for coords, (x0, y0, x1, y1) in boxes:
+            if x1 >= cx - dx and x0 <= cx + dx and y1 >= cy - dy and y0 <= cy + dy:
+                fine.burn(mask, coords, 1)
+        hx, hy = fine.xy(cx, cy)
+        exact = sum(1 for j in range(fine.n) if mask[j] and
+                    math.hypot((j % fine.w + 0.5) * 10 - hx, (j // fine.w + 0.5) * 10 - hy) <= radius) * 100 / access.ACRE_M2
+        errs.append((abs(fast[i] - exact), abs(fast[i] - exact) / max(exact, 1)))
+    passed &= report("park acres within 800 m", pct([e for e, _ in errs], 0.9) < 2,
+                     f"median error {pct([e for e, _ in errs], 0.5):.2f} acres ({100 * pct([r for _, r in errs], 0.5):.1f}%), "
+                     f"90th percentile {pct([e for e, _ in errs], 0.9):.2f} acres ({100 * pct([r for _, r in errs], 0.9):.1f}%) "
+                     "vs a 10 m grid, 40 homes")
+
     print("\nAll checks passed." if passed else "\nSome checks need a look (marked !!).")
     return 0 if passed else 1
 

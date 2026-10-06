@@ -88,6 +88,7 @@ AKA = {
 ZIP_AKA = {
     "11101": ["Long Island City", "LIC"],
     "11109": ["Long Island City", "LIC"],
+    "11105": ["Astoria", "Ditmars"],  # the "Steinway" area also reaches into East Elmhurst
 }
 
 
@@ -443,6 +444,7 @@ def main():
                 "noise_addrs_per_1k": per_k(total(noise_addrs)),
                 "rats_per_1k": per_k(total(rats)),
                 "park_dist_m": acc.get("park_dist_m"),
+                "park_acres_near": acc.get("park_acres_near"),
                 "subway_dist_m": acc.get("subway_dist_m"),
                 "felonies_per_1k": per_k(felonies),
                 "felonies_per_1k_day": round(1000 * felonies / day_pop, 2) if day_pop >= 500 else None,
@@ -462,7 +464,7 @@ def main():
             "sources": {**{k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
                         "subway": f"https://data.ny.gov/d/{SUBWAY}"},
             "park_rule": {"types": PARK_TYPES, "min_acres": 0},
-            "radii_m": {"trees": TREE_RADIUS_M, "restaurants": FOOD_RADIUS_M},
+            "radii_m": {"trees": TREE_RADIUS_M, "restaurants": FOOD_RADIUS_M, "park_acres": 800},
         },
         "features": sorted(features, key=lambda f: f["properties"]["zip"]),
     }
