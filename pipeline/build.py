@@ -38,7 +38,7 @@ DATASETS = {
     "parks": "enfh-gkve",  # Parks Properties
     "crime": "5uac-w243",  # NYPD Complaint Data Current (Year To Date)
     "crime_history": "qgea-i56i",  # NYPD Complaint Data Historic
-    "pluto": "64uk-42ks",  # Primary Land Use Tax Lot Output (PLUTO)
+    "housing": "8zyi-kxay",  # DCP Housing Database by 2020 Census Block
 }
 LODES_YEAR = 2023  # latest year in LODES 8.4
 NYC_COUNTIES = {"36005", "36047", "36061", "36081", "36085"}  # Bronx, Kings, New York, Queens, Richmond
@@ -51,7 +51,9 @@ PARK_TYPES = [
     "Playground", "Jointly Operated Playground", "Recreational Field/Courts",
     "Waterfront Facility", "Historic House Park", "Garden",
 ]
-MIN_PARK_ACRES = 1
+# Radii for the "around your home" counts.
+TREE_RADIUS_M = 200  # the trees on your own and neighboring blocks
+FOOD_RADIUS_M = 800  # restaurants within about a 10-minute walk
 
 # Neighborhood names come from the city's 2010 Neighborhood Tabulation Areas,
 # which don't always use the names people search for. Extra search terms:
@@ -125,24 +127,90 @@ def fetch(url, key, refresh=False, label=None, headers=None):
     return path
 
 
-def lodes_points(year, refresh=False):
+LODES_BASE = "https://lehd.ces.census.gov/data/lodes/LODES8/ny"
+
+
+def block_points(refresh=False):
+    """2020 census block -> (lon, lat) of its internal point, for NYC blocks."""
+    where = {}
+    with gzip.open(fetch(f"{LODES_BASE}/ny_xwalk.csv.gz", "lodes-ny_xwalk.csv.gz", refresh), "rt", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["cty"] in NYC_COUNTIES:
+                where[r["tabblk2020"]] = (float(r["blklondd"]), float(r["blklatdd"]))
+    return where
+
+
+def home_points(blocks, refresh=False):
+    """Housing units as (lon, lat, units) points, one per census block.
+
+    2020 Census housing units plus net units completed since, from City
+    Planning's Housing Database. Tax-lot data (PLUTO) was tried first, but it
+    roughly doubles the units at large complexes such as Roosevelt Island and
+    Starrett City.
+    """
+    since = ["comp2021", "comp2022", "comp2023", "comp2024", "cmp2025", "comp2026"]
+    rows = soql(DATASETS["housing"], refresh=refresh, select="cenblock2020, cenunits20, " + ", ".join(since), limit=100000)
+    points = []
+    for r in rows:
+        units = float(r.get("cenunits20") or 0) + sum(float(r.get(c) or 0) for c in since)
+        if units > 0 and r["cenblock2020"] in blocks:
+            points.append((*blocks[r["cenblock2020"]], units))
+    return points
+
+
+def zip_features(refresh=False):
+    zips = soql(DATASETS["zips"], fmt="geojson", refresh=refresh, limit=500)
+    return [f for f in zips["features"] if f["properties"]["modzcta"] != "99999" and f.get("geometry")]
+
+
+def zip_members(props):
+    """USPS ZIP codes inside a MODZCTA: its census ZCTAs plus ZIPs only in its label.
+
+    The ZCTA list dates from 2010, so newer ZIPs such as 11249 (Williamsburg
+    waterfront) appear only in the label; without them their 311 calls, dogs,
+    trees and restaurants would be dropped.
+    """
+    zips = props["zcta"].split(",") + props["label"].split(",")
+    return sorted({z.strip() for z in zips if z.strip()})
+
+
+def park_polygons(refresh=False):
+    """MultiPolygon coordinates of every park of a destination type, any size."""
+    types = ", ".join(f"'{t}'" for t in PARK_TYPES)
+    parks = soql(DATASETS["parks"], fmt="geojson", refresh=refresh, select="gispropnum, typecategory, acres, multipolygon",
+                 where=f"typecategory in ({types})", limit=50000)
+    return [access.multipolygon(f["geometry"]) for f in parks["features"] if f.get("geometry")]
+
+
+def station_points(refresh=False):
+    rows = soql(SUBWAY, refresh=refresh, api=NYS_API, select="stop_name, gtfs_longitude, gtfs_latitude", limit=5000)
+    return [(float(r["gtfs_longitude"]), float(r["gtfs_latitude"])) for r in rows]
+
+
+def tree_locations(refresh=False):
+    rows = soql(DATASETS["trees"], refresh=refresh, select="latitude, longitude", where="status = 'Alive'", limit=1_000_000)
+    return [(float(r["longitude"]), float(r["latitude"]), 1) for r in rows]
+
+
+def restaurant_locations(refresh=False):
+    # One point per restaurant. ~3% lack coordinates, mostly airport terminals and new permits.
+    rows = soql(DATASETS["food"], refresh=refresh, select="camis, max(latitude) as lat, max(longitude) as lon",
+                where="latitude > 40 AND longitude < -73", group="camis", limit=100000)
+    return [(float(r["lon"]), float(r["lat"]), 1) for r in rows]
+
+
+def lodes_points(year, blocks, refresh=False):
     """Jobs located in NYC census blocks, from the Census Bureau's LODES data.
 
     Returns {"jobs": [...], "resident_workers": [...]} as (lon, lat, count)
     points: primary jobs by where people work (WAC) and by where the workers
     live (RAC). Primary jobs count each worker once, even with a second job.
     """
-    base = "https://lehd.ces.census.gov/data/lodes/LODES8/ny"
-    where = {}
-    with gzip.open(fetch(f"{base}/ny_xwalk.csv.gz", "lodes-ny_xwalk.csv.gz", refresh), "rt", newline="") as f:
-        for r in csv.DictReader(f):
-            if r["cty"] in NYC_COUNTIES:
-                where[r["tabblk2020"]] = (float(r["blklondd"]), float(r["blklatdd"]))
     out = {}
     for name, kind, col in (("jobs", "wac", "w_geocode"), ("resident_workers", "rac", "h_geocode")):
         fname = f"ny_{kind}_S000_JT01_{year}.csv.gz"
-        with gzip.open(fetch(f"{base}/{kind}/{fname}", f"lodes-{fname}", refresh), "rt", newline="") as f:
-            out[name] = [(*where[r[col]], int(r["C000"])) for r in csv.DictReader(f) if r[col] in where]
+        with gzip.open(fetch(f"{LODES_BASE}/{kind}/{fname}", f"lodes-{fname}", refresh), "rt", newline="") as f:
+            out[name] = [(*blocks[r[col]], int(r["C000"])) for r in csv.DictReader(f) if r[col] in blocks]
     return out
 
 
@@ -287,10 +355,8 @@ def main():
     rats = grouped(DATASETS["311"], "incident_zip", "count(*)", f"{window} AND complaint_type = 'Rodent'", rf)
 
     print("Fetching parks and subway stations…", file=sys.stderr)
-    types = ", ".join(f"'{t}'" for t in PARK_TYPES)
-    parks = soql(DATASETS["parks"], fmt="geojson", refresh=rf, select="gispropnum, typecategory, acres, multipolygon",
-                 where=f"typecategory in ({types}) AND acres >= {MIN_PARK_ACRES}", limit=50000)
-    stations = soql(SUBWAY, refresh=rf, api=NYS_API, select="stop_name, gtfs_longitude, gtfs_latitude", limit=5000)
+    parks = park_polygons(rf)
+    stations = station_points(rf)
 
     print("Fetching NYPD complaints…", file=sys.stderr)
     # The current-year dataset is published quarterly; end the window at its last report date.
@@ -300,24 +366,25 @@ def main():
     crimes = crime_points(crime_start, crime_end, rf)
 
     print(f"Fetching Census LODES {LODES_YEAR} jobs for daytime population…", file=sys.stderr)
-    jobs = lodes_points(LODES_YEAR, rf)
+    blocks = block_points(rf)
+    jobs = lodes_points(LODES_YEAR, blocks, rf)
 
-    print("Fetching homes (PLUTO residential units by tax block and ZIP)…", file=sys.stderr)
-    homes = [(float(r["lon"]), float(r["lat"]), int(float(r["units"]))) for r in soql(
-        DATASETS["pluto"], refresh=rf,
-        select="borough, block, sum(latitude * unitsres) / sum(unitsres) as lat, "
-               "sum(longitude * unitsres) / sum(unitsres) as lon, sum(unitsres) as units",
-        # Group by ZIP too: some tax blocks (all of Battery Park City) span several ZIPs.
-        where="unitsres > 0 AND latitude IS NOT NULL", group="borough, block, zipcode", limit=100000)]
+    print("Fetching homes (2020 Census housing units + completions since)…", file=sys.stderr)
+    homes = home_points(blocks, rf)
+
+    print("Fetching street tree and restaurant locations…", file=sys.stderr)
+    tree_points = tree_locations(rf)
+    food_points = restaurant_locations(rf)
 
     print("Measuring park and subway access on a 50 m grid…", file=sys.stderr)
-    real_zips = [f for f in zips["features"] if f["properties"]["modzcta"] != "99999" and f.get("geometry")]
+    real_zips = zip_features(rf)
     reach = access.zip_access(
         real_zips,
-        [access.multipolygon(f["geometry"]) for f in parks["features"] if f.get("geometry")],
-        [(float(s["gtfs_longitude"]), float(s["gtfs_latitude"])) for s in stations],
+        parks,
+        stations,
         homes=homes,
-        tallies={**crimes, **jobs},
+        tallies={**crimes, **jobs, "trees_in_zip": tree_points, "restaurants_in_zip": food_points},
+        nearby={"trees_near_home": (tree_points, TREE_RADIUS_M), "food_near_home": (food_points, FOOD_RADIUS_M)},
     )
 
     features = []
@@ -325,7 +392,7 @@ def main():
         p = f["properties"]
         if p["modzcta"] == "99999" or not f.get("geometry"):
             continue
-        members = [z.strip() for z in p["zcta"].split(",")]
+        members = zip_members(p)
         total = lambda d: sum(d.get(z, 0) for z in members)  # noqa: E731
         pop = int(float(p["pop_est"]))
         geom, area = shrink_geometry(f["geometry"])
@@ -370,9 +437,9 @@ def main():
                 "jobs": acc.get("jobs", 0),
                 "day_pop": day_pop,
                 # normalized metrics the map scores on
-                "trees_per_km2": round(total(trees) / area, 1) if area else None,
+                "trees_near_home": acc.get("trees_near_home"),
                 "dogs_per_1k": per_k(total(dogs)),
-                "food_per_km2": round(n_food / area, 1) if area else None,
+                "food_near_home": acc.get("food_near_home"),
                 "noise_addrs_per_1k": per_k(total(noise_addrs)),
                 "rats_per_1k": per_k(total(rats)),
                 "park_dist_m": acc.get("park_dist_m"),
@@ -394,7 +461,8 @@ def main():
             "dog_license_extract_year": year,
             "sources": {**{k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
                         "subway": f"https://data.ny.gov/d/{SUBWAY}"},
-            "park_rule": {"types": PARK_TYPES, "min_acres": MIN_PARK_ACRES},
+            "park_rule": {"types": PARK_TYPES, "min_acres": 0},
+            "radii_m": {"trees": TREE_RADIUS_M, "restaurants": FOOD_RADIUS_M},
         },
         "features": sorted(features, key=lambda f: f["properties"]["zip"]),
     }

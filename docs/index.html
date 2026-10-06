@@ -240,12 +240,12 @@ footer a { color: var(--ink-2); }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>
 const FACTORS = [
-  { key: "trees", letter: "T", name: "Street trees", field: "trees_per_km2", dir: 1, unit: "per km²", raw: "trees", hint: "Living street trees per km² (2015 Tree Census)" },
+  { key: "trees", letter: "T", name: "Street trees", field: "trees_near_home", dir: 1, unit: "trees within 200 m of home", extra: (p) => `${fmt(p.trees)} in the ZIP`, hint: "Street trees within 200 m of the typical home (2015 Tree Census)" },
   { key: "dogs", letter: "D", name: "Dogs", field: "dogs_per_1k", dir: 1, unit: "per 1k people", raw: "dogs", hint: "Active dog licenses per 1,000 residents" },
-  { key: "food", letter: "F", name: "Restaurants", field: "food_per_km2", dir: 1, unit: "per km²", raw: "restaurants", hint: "Open restaurants per km² (DOHMH inspections)" },
+  { key: "food", letter: "F", name: "Restaurants", field: "food_near_home", dir: 1, unit: "within 800 m of home", extra: (p) => `${fmt(p.restaurants)} in the ZIP`, hint: "Open restaurants within 800 m, about a 10-minute walk, of the typical home" },
   { key: "quiet", letter: "Q", name: "Quiet", field: "noise_addrs_per_1k", dir: -1, unit: "per 1k people", raw: "noise_addresses", hint: "Fewer addresses with 311 noise complaints, last 12 months" },
   { key: "rats", letter: "R", name: "No rats", field: "rats_per_1k", dir: -1, unit: "per 1k people", raw: "rat_calls", hint: "Fewer 311 rodent complaints per 1,000 residents" },
-  { key: "parks", letter: "P", name: "Parks", field: "park_dist_m", dir: -1, unit: "m to a park", extra: (p) => `${p.park_walk_pct}% of homes within 400 m`, hint: "Closer to a park of 1+ acre, averaged over the ZIP's homes" },
+  { key: "parks", letter: "P", name: "Parks", field: "park_dist_m", dir: -1, unit: "m to a park", extra: (p) => `${p.park_walk_pct}% of homes within 400 m`, hint: "Closer to a park, playground or garden of any size, averaged over the ZIP's homes" },
   { key: "crime", letter: "C", name: "Low crime", dir: -1, modes: [
     { id: "day", label: "Daytime pop.", field: "felonies_per_1k_day", unit: "felonies per 1k daytime pop.",
       extra: (p) => `${fmt(p.felonies)} felonies, ${fmt(p.day_pop)} people by day`,
@@ -558,9 +558,9 @@ fetch("data/mappiness.geojson").then((r) => {
     <a href="https://data.cityofnewyork.us/d/qgea-i56i" target="_blank" rel="noopener">NYPD Complaints</a>
     (${(meta.crime_window || [])[0]} to ${(meta.crime_window || [])[1]}),
     <a href="https://lehd.ces.census.gov/data/#lodes" target="_blank" rel="noopener">Census LODES</a>,
-    <a href="https://data.cityofnewyork.us/d/64uk-42ks" target="_blank" rel="noopener">PLUTO</a>,
+    <a href="https://data.cityofnewyork.us/d/8zyi-kxay" target="_blank" rel="noopener">Housing Database</a>,
     <a href="https://data.cityofnewyork.us/d/pri4-ifjk" target="_blank" rel="noopener">MODZCTA</a>.
-    Park and subway distances are straight-line from homes (PLUTO residential units), measured on a 50 m grid; walking routes are longer.
+    Trees, restaurants, parks and subway are measured from homes (2020 Census housing units plus new construction), straight-line; walking routes are longer.
     Crime can be measured per resident, per daytime population (residents plus commuters, from Census LODES ${meta.lodes_year} jobs data) or per km².
     Tourists and other visitors aren't in any of them.`;
 }).catch((e) => {
