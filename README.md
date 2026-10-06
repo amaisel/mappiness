@@ -1,6 +1,6 @@
 # mappiness
 
-**Which NYC ZIP code would make you happiest?** Mappiness scores all 177 NYC ZIP codes on five things [NYC Open Data](https://opendata.cityofnewyork.us/) can measure. You set how much each one matters and the map re-ranks the city as you drag.
+**Which NYC ZIP code would make you happiest?** Mappiness scores all 177 NYC ZIP codes on seven things [NYC Open Data](https://opendata.cityofnewyork.us/) and the [MTA](https://data.ny.gov/) can measure. You set how much each one matters and the map re-ranks the city as you drag.
 
 | | Factor | Metric | Source |
 |---|---|---|---|
@@ -9,6 +9,8 @@
 | **F** | Restaurants | open restaurants per km² | [DOHMH Restaurant Inspections](https://data.cityofnewyork.us/d/43nn-pn8j) |
 | **Q** | Quiet | *fewer* distinct addresses with 311 noise complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
 | **R** | No rats | *fewer* 311 rodent complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
+| **P** | Parks | *shorter* average distance to a park of 1+ acre | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve) |
+| **S** | Subway | *shorter* average distance to a subway or Staten Island Railway station | [MTA Subway Stations](https://data.ny.gov/d/39hk-dx4f) |
 
 Boundaries and population estimates come from [Modified ZIP Code Tabulation Areas (MODZCTA)](https://data.cityofnewyork.us/d/pri4-ifjk). Each ZIP is labeled with the neighborhood that holds most of its street trees.
 
@@ -17,6 +19,12 @@ Boundaries and population estimates come from [Modified ZIP Code Tabulation Area
 Each factor becomes a **percentile rank** across the city's ZIPs, so 90 means "better than 90% of ZIPs" (Quiet and No rats are flipped, so fewer complaints rank higher). Your score is the weighted average of those percentiles using your slider weights. The map colors ZIPs by where that score ranks, in seven bands.
 
 Percentiles keep any single factor's outliers from dominating. That matters most for noise: one Bronx address logged about 68,000 noise complaints in the last year. For that reason the noise metric counts *addresses that complained* rather than total complaints.
+
+### Park and subway distances
+
+`pipeline/access.py` draws the city on a 50 m grid. It fills in every ZIP and every qualifying park, marks every station, and runs a distance transform so each grid cell knows how far it is to the nearest park or station. A ZIP's figure is the average over its cells, leaving out park land itself: the question is how far people are from a park, and a ZIP shouldn't score well just for containing one.
+
+A park qualifies if it is at least 1 acre and is a place you'd actually go: a flagship, community or neighborhood park, nature area, playground, ballfield, waterfront park, historic house park or garden. Parkway margins, traffic triangles, medians and lots don't count. The distance search runs across the whole city, so a park just over a ZIP line counts for the neighbors. That matters because ZIP boundaries usually leave out big parks; Prospect Park sits outside the Park Slope ZIP. The card on each ZIP also shows the share of the ZIP within 400 m of a park (about a 5-minute walk) and within 800 m of a station (about 10 minutes).
 
 ## Run it
 
@@ -31,6 +39,8 @@ The pipeline uses only the Python standard library. All aggregation happens serv
 
 ## Caveats
 
+- Park and subway distances are straight lines. Real walks are longer, especially where highways, rail yards or water get in the way.
+- Parks cover NYC Parks property only. Federal parkland in Gateway National Recreation Area, such as Jacob Riis Park and Floyd Bennett Field, isn't in the dataset, so the western Rockaways score lower than a visitor might expect.
 - The 2015 census is still the latest complete street-tree count. The 2025 TreesCount has surveyed park trees so far, and the citywide street-tree survey is planned for 2027.
 - Dog licenses undercount dogs, since many owners never license them. Treat the dog metric as relative, not as a dog census.
 - 311 measures complaints, not conditions. Neighborhoods differ in how readily residents call 311.

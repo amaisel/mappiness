@@ -19,7 +19,10 @@ import time
 import urllib.parse
 import urllib.request
 
-API = "https://data.cityofnewyork.us/resource"
+import access
+
+NYC_API = "https://data.cityofnewyork.us/resource"
+NYS_API = "https://data.ny.gov/resource"
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, ".cache")
 OUT = os.path.join(HERE, "..", "docs", "data", "mappiness.geojson")
@@ -30,13 +33,24 @@ DATASETS = {
     "dogs": "nu7n-tubp",  # NYC Dog Licensing Dataset
     "food": "43nn-pn8j",  # DOHMH Restaurant Inspection Results
     "311": "erm2-nwe9",  # 311 Service Requests from 2010 to Present
+    "parks": "enfh-gkve",  # Parks Properties
 }
+SUBWAY = "39hk-dx4f"  # MTA Subway Stations (data.ny.gov), includes Staten Island Railway
+
+# Park types people can actually spend an afternoon in. Leaves out parkway
+# margins, traffic triangles, malls, strips, lots and other non-destinations.
+PARK_TYPES = [
+    "Flagship Park", "Community Park", "Neighborhood Park", "Nature Area",
+    "Playground", "Jointly Operated Playground", "Recreational Field/Courts",
+    "Waterfront Facility", "Historic House Park", "Garden",
+]
+MIN_PARK_ACRES = 1
 
 
-def soql(dataset, fmt="json", refresh=False, **params):
+def soql(dataset, fmt="json", refresh=False, api=NYC_API, **params):
     """Run a SoQL query, caching the response on disk."""
     query = urllib.parse.urlencode({f"${k}": v for k, v in params.items()})
-    url = f"{API}/{dataset}.{fmt}?{query}"
+    url = f"{api}/{dataset}.{fmt}?{query}"
     key = f"{dataset}-{abs(hash_str(url)):x}.{fmt}"
     path = os.path.join(CACHE, key)
     if not refresh and os.path.exists(path):
@@ -171,6 +185,20 @@ def main():
     noise_addrs = grouped(DATASETS["311"], "incident_zip", "count(distinct incident_address)", noise_where, rf)
     rats = grouped(DATASETS["311"], "incident_zip", "count(*)", f"{window} AND complaint_type = 'Rodent'", rf)
 
+    print("Fetching parks and subway stations…", file=sys.stderr)
+    types = ", ".join(f"'{t}'" for t in PARK_TYPES)
+    parks = soql(DATASETS["parks"], fmt="geojson", refresh=rf, select="gispropnum, typecategory, acres, multipolygon",
+                 where=f"typecategory in ({types}) AND acres >= {MIN_PARK_ACRES}", limit=50000)
+    stations = soql(SUBWAY, refresh=rf, api=NYS_API, select="stop_name, gtfs_longitude, gtfs_latitude", limit=5000)
+
+    print("Measuring park and subway access on a 50 m grid…", file=sys.stderr)
+    real_zips = [f for f in zips["features"] if f["properties"]["modzcta"] != "99999" and f.get("geometry")]
+    reach = access.zip_access(
+        real_zips,
+        [access.multipolygon(f["geometry"]) for f in parks["features"] if f.get("geometry")],
+        [(float(s["gtfs_longitude"]), float(s["gtfs_latitude"])) for s in stations],
+    )
+
     features = []
     for f in zips["features"]:
         p = f["properties"]
@@ -182,6 +210,7 @@ def main():
         geom, area = shrink_geometry(f["geometry"])
         per_k = lambda n: round(1000 * n / pop, 2) if pop >= 500 else None  # noqa: E731
         n_food = total(food)
+        acc = reach.get(p["modzcta"], {})
         votes = {}
         for z in members:
             for hood, n in hoods.get(z, {}).items():
@@ -202,12 +231,17 @@ def main():
                 "noise_calls": int(total(noise_calls)),
                 "noise_addresses": int(total(noise_addrs)),
                 "rat_calls": int(total(rats)),
+                "stations": acc.get("stations", 0),
+                "park_walk_pct": acc.get("park_walk_pct"),
+                "subway_walk_pct": acc.get("subway_walk_pct"),
                 # normalized metrics the map scores on
                 "trees_per_km2": round(total(trees) / area, 1) if area else None,
                 "dogs_per_1k": per_k(total(dogs)),
                 "food_per_km2": round(n_food / area, 1) if area else None,
                 "noise_addrs_per_1k": per_k(total(noise_addrs)),
                 "rats_per_1k": per_k(total(rats)),
+                "park_dist_m": acc.get("park_dist_m"),
+                "subway_dist_m": acc.get("subway_dist_m"),
             },
             "geometry": geom,
         })
@@ -218,7 +252,9 @@ def main():
             "built": today.isoformat(),
             "complaints_window": [start.isoformat(), end.isoformat()],
             "dog_license_extract_year": year,
-            "sources": {k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
+            "sources": {**{k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
+                        "subway": f"https://data.ny.gov/d/{SUBWAY}"},
+            "park_rule": {"types": PARK_TYPES, "min_acres": MIN_PARK_ACRES},
         },
         "features": sorted(features, key=lambda f: f["properties"]["zip"]),
     }
