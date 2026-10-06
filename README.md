@@ -4,14 +4,14 @@
 
 | | Factor | Metric | Source |
 |---|---|---|---|
-| **T** | Street trees | living street trees per km² | [2015 Street Tree Census](https://data.cityofnewyork.us/d/uvpi-gqnh) |
+| **T** | Street trees | living street trees within 200 m of the average home | [2015 Street Tree Census](https://data.cityofnewyork.us/d/uvpi-gqnh), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
 | **D** | Dogs | active dog licenses per 1,000 residents | [NYC Dog Licensing](https://data.cityofnewyork.us/d/nu7n-tubp) |
-| **F** | Restaurants | open restaurants per km² | [DOHMH Restaurant Inspections](https://data.cityofnewyork.us/d/43nn-pn8j) |
+| **F** | Restaurants | open restaurants within 800 m (about a 10-minute walk) of the average home | [DOHMH Restaurant Inspections](https://data.cityofnewyork.us/d/43nn-pn8j), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
 | **Q** | Quiet | *fewer* distinct addresses with 311 noise complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
 | **R** | No rats | *fewer* 311 rodent complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
-| **P** | Parks | *shorter* distance from the average home to a park of 1+ acre | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve), [PLUTO](https://data.cityofnewyork.us/d/64uk-42ks) |
+| **P** | Parks | *shorter* distance from the average home to a park, playground or garden of any size | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
 | **C** | Low crime | *fewer* reported felonies (trailing 12 months) per 1,000 daytime population, per 1,000 residents, or per km², which you pick on the page | [NYPD Complaints, current](https://data.cityofnewyork.us/d/5uac-w243) + [historic](https://data.cityofnewyork.us/d/qgea-i56i); [Census LODES](https://lehd.ces.census.gov/data/#lodes) for jobs |
-| **S** | Subway | *shorter* distance from the average home to a subway or Staten Island Railway station | [MTA Subway Stations](https://data.ny.gov/d/39hk-dx4f) |
+| **S** | Subway | *shorter* distance from the average home to a subway or Staten Island Railway station | [MTA Subway Stations](https://data.ny.gov/d/39hk-dx4f), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
 
 Boundaries and population estimates come from [Modified ZIP Code Tabulation Areas (MODZCTA)](https://data.cityofnewyork.us/d/pri4-ifjk). Each ZIP is labeled with the neighborhood that holds most of its street trees.
 
@@ -37,23 +37,36 @@ Crime has three measures, chosen with a toggle under the Low crime slider:
 - **Residents:** felonies per 1,000 residents. Business districts score worst because their crime is divided among few residents. Midtown's 10018 has 146 felonies per 1,000 residents but only 10 per 1,000 daytime population.
 - **Per km²:** felonies per square kilometer, however many people are there.
 
-### Park and subway distances
+### Measuring from homes: trees, restaurants, parks and subway
 
-`pipeline/access.py` draws the city on a 50 m grid. It fills in every ZIP and every qualifying park, marks every station, and runs a distance transform so each grid cell knows how far it is to the nearest park or station. A ZIP's figure is the average over its **homes**: residential units from [PLUTO](https://data.cityofnewyork.us/d/64uk-42ks), the city's tax-lot database, totaled per tax block and ZIP (3.7 million units). Weighting by homes matters. An earlier version averaged over all land, so power plants, rail yards and industrial waterfront counted as much as apartment blocks. Moving to homes lifted Park Slope's park percentile from 21 to 56 and Greenpoint's from 22 to 72.
+These four factors are measured from where people live, not across a ZIP's whole area. An earlier version averaged over all land, so power plants, rail yards and industrial waterfront counted as much as apartment blocks.
 
-A park qualifies if it is at least 1 acre and is a place you'd actually go: a flagship, community or neighborhood park, nature area, playground, ballfield, waterfront park, historic house park or garden. Parkway margins, traffic triangles, medians and lots don't count. The distance search runs across the whole city, so a park just over a ZIP line counts for the neighbors. That matters because ZIP boundaries usually leave out big parks; Prospect Park sits outside the Park Slope ZIP. The card on each ZIP also shows the share of the ZIP within 400 m of a park (about a 5-minute walk) and within 800 m of a station (about 10 minutes).
+- **Homes:** 2020 Census housing units by census block plus net units completed since, from City Planning's [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay): 3.8 million units, each block placed at its Census internal point. City tax-lot data (PLUTO) agrees ZIP by ZIP (r = 0.989), but it roughly doubles the units at large complexes such as Roosevelt Island and Starrett City.
+- **Street trees:** every living tree within 200 m of the home, about your block and the next ones over.
+- **Restaurants:** every open restaurant within 800 m, about a 10-minute walk. About 3% of restaurants have no coordinates, mostly airport terminals and new permits; they're left out.
+- **Parks and subway:** straight-line distance from the home to the nearest park edge (zero inside a park) or station. Any park, playground, ballfield, nature area, waterfront park, historic house park or garden counts, whatever its size. Parkway margins, traffic triangles, medians and lots don't.
+
+`pipeline/access.py` draws the city on a 50 m grid. Distances use a vector-propagation distance transform: every cell learns the location of its nearest park edge (sampled every 20 m) or station, and each home's distance is measured from its own location to that point. Counts sum the trees or restaurants in a disk of cells around each home. Searches run citywide, so a park or restaurant just over a ZIP line counts for the neighbors. That matters because ZIP boundaries usually leave out big parks; Prospect Park sits outside the Park Slope ZIP.
+
+Each ZIP's figure is the average over its homes, weighted by units. The card also shows the share of homes within 400 m of a park (about a 5-minute walk) and within 800 m of a station.
 
 ### How sure are these numbers?
 
-The source counts are solid, and each checks out against an independent total. The scores depend more on choices about how to measure, and some sources carry known biases.
+`python3 pipeline/validate.py` re-checks the inputs and the math after each build:
+
+- **Totals:** every live street tree (652,173) is placed, along with 97% of restaurants and 3.8 million housing units, matching counts from the source APIs.
+- **Placement:** ZIPs assigned from coordinates agree with the address ZIPs in the tree and restaurant data (r = 0.999 and 0.995), and housing units agree with a second source, PLUTO (r = 0.989).
+- **Grid math:** for 300 random homes, the grid's distances match an exact search over the raw park outlines and station points to within 2 m typically (20 m for 90% of homes), and its tree and restaurant counts are within 3% and 0.5% of exact counts.
+
+The scores depend more on choices about how to measure, and some sources carry known biases.
 
 | Factor | Data | Main uncertainty |
 |---|---|---|
-| Restaurants | Current, open restaurants only | Per km² of the whole ZIP, so industrial land dilutes it |
+| Restaurants | Current, open restaurants only | The 800 m radius; counts every kind of food service equally |
 | Subway | Exact station locations | Straight-line, not walking routes or service frequency |
-| Parks | Rasterized park area is 103 km² against 104 km² of listed acreage | The park definition: allowing parks of 0.5 acre or any size moves the median ZIP 6–8 percentile points (rank correlation 0.92–0.95). Nearest-park distance ignores park size, so a ZIP on the edge of a big park, like Astoria, can still rank low |
+| Parks | Rasterized park area is 103 km² against 104 km² of listed acreage | The park definition: a 1-acre minimum instead of any size moves the median ZIP 6–8 percentile points (rank correlation 0.92–0.95). Nearest-park distance ignores park size, so a neighborhood on the edge of a big park, like Astoria, still ranks only middling |
 | Low crime | Totals reconcile to the source within 0.05% | The denominator (residents, daytime population or km²) changes rankings more than anything else; reporting and enforcement patterns |
-| Street trees | Complete census, but from 2015 | Age, and per km² of the whole ZIP |
+| Street trees | Complete census, but from 2015 | Age: a decade of plantings and removals is missing |
 | Quiet, No rats | Complete 311 records | Measures who calls 311, not only noise or rats; one building can generate tens of thousands of calls |
 | Dogs | Licensed dogs only | Licensing is far from universal, and compliance likely varies by neighborhood |
 
@@ -63,10 +76,11 @@ Population figures (2014–2018 ACS) carry their own margins of error, especiall
 
 ```sh
 python3 pipeline/build.py            # fetch + aggregate -> docs/data/mappiness.geojson
+python3 pipeline/validate.py         # re-check totals, placement and grid math
 python3 -m http.server -d docs 8000  # open http://localhost:8000
 ```
 
-The pipeline uses only the Python standard library. All aggregation happens server-side via SoQL `GROUP BY` queries, so it downloads a few hundred KB of counts plus the boundary file. The 311 queries take a minute or two. API responses are cached in `pipeline/.cache/`; pass `--refresh` to refetch, or `--end YYYY-MM-DD` to pick the end of the 12-month 311 window. Set `SOCRATA_APP_TOKEN` to avoid throttling.
+The pipeline uses only the Python standard library. Most aggregation happens server-side via SoQL `GROUP BY` queries. The largest downloads are the 652,000 tree locations (about 40 MB) and the Census files (about 15 MB). The first run takes a few minutes, mostly the 311 queries; cached reruns take about 15 seconds. API responses are cached in `pipeline/.cache/`; pass `--refresh` to refetch, or `--end YYYY-MM-DD` to pick the end of the 12-month 311 window. Set `SOCRATA_APP_TOKEN` to avoid throttling.
 
 `docs/` is a static site with no build step (d3 comes from cdnjs), so you can serve it with GitHub Pages by setting Pages to deploy from `/docs`.
 

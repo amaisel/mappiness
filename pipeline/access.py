@@ -1,10 +1,11 @@
 """Grid-based "how far is it?" measurements, standard library only.
 
 The city is rasterized onto a ~50 m grid. ZIP polygons and park polygons are
-burned in with a scanline fill, then a two-pass chamfer distance transform
-gives every cell its straight-line distance to the nearest park or station.
-Averaging those distances over a ZIP's cells answers "how far is a typical
-spot in this ZIP from a park / the subway?" without any GIS dependencies.
+burned in with a scanline fill. A vector-propagation distance transform gives
+every cell the location of its nearest park edge or station, so each home's
+straight-line distance can be measured exactly from its own location.
+Averaging over a ZIP's homes answers "how far is a typical home in this ZIP
+from a park / the subway?" without any GIS dependencies.
 """
 
 import math
@@ -15,7 +16,6 @@ CELL_M = 50.0
 LAT0 = 40.7  # NYC's latitude, for the local equirectangular projection
 M_PER_DEG_Y = 110_570.0
 M_PER_DEG_X = 111_320.0 * math.cos(math.radians(LAT0))
-INF = 1e9
 
 
 class Grid:
@@ -62,51 +62,128 @@ class Grid:
                     for c in range(c0, c1 + 1):
                         out[base + c] = value
 
-    def distance(self, sources):
-        """Chamfer distance (meters) from every cell to the nearest source cell.
+    def xy(self, lon, lat):
+        """Local coordinates in meters from the grid's northwest corner."""
+        return (lon - self.west) * M_PER_DEG_X, (self.north - lat) * M_PER_DEG_Y
 
-        Uses 3-4 chamfer weights, which stay within ~8% of true Euclidean distance.
+    def nearest(self, seeds, inside=None):
+        """For every cell, the (x, y) in meters of the seed nearest its center.
+
+        seeds: (lon, lat) points. inside: optional mask of cells that count as
+        distance zero (the inside of a park). Each cell's nearest seed is passed
+        to its neighbors in two sweeps over the grid (vector propagation, as in
+        Danielsson's distance transform). Distances computed from the result
+        are true Euclidean distances to real seed locations, not cell centers.
         """
-        w, h = self.w, self.h
-        d = array("f", (0.0 if s else INF for s in sources))
-        a, b = 1.0, math.sqrt(2)
+        w, h, cm = self.w, self.h, self.cell_m
+        sx = array("d", [0.0]) * self.n
+        sy = array("d", [0.0]) * self.n
+        d2 = array("d", [math.inf]) * self.n
+        for lon, lat in seeds:
+            rc = self.cell(lon, lat)
+            if not rc:
+                continue
+            i = rc[0] * w + rc[1]
+            x, y = self.xy(lon, lat)
+            dd = (x - (rc[1] + 0.5) * cm) ** 2 + (y - (rc[0] + 0.5) * cm) ** 2
+            if dd < d2[i]:
+                sx[i], sy[i], d2[i] = x, y, dd
+        if inside is not None:
+            for i in range(self.n):
+                if inside[i]:
+                    r, c = divmod(i, w)
+                    sx[i], sy[i], d2[i] = (c + 0.5) * cm, (r + 0.5) * cm, 0.0
+
+        def relax(i, px, py, j):
+            if d2[j] < math.inf:
+                dd = (px - sx[j]) ** 2 + (py - sy[j]) ** 2
+                if dd < d2[i]:
+                    sx[i], sy[i], d2[i] = sx[j], sy[j], dd
+
         for r in range(h):
-            base = r * w
+            py = (r + 0.5) * cm
             for c in range(w):
-                i = base + c
-                v = d[i]
-                if v == 0.0:
+                i = r * w + c
+                if d2[i] == 0.0:
                     continue
-                if c > 0 and d[i - 1] + a < v:
-                    v = d[i - 1] + a
+                px = (c + 0.5) * cm
+                if c > 0:
+                    relax(i, px, py, i - 1)
                 if r > 0:
-                    j = i - w
-                    if d[j] + a < v:
-                        v = d[j] + a
-                    if c > 0 and d[j - 1] + b < v:
-                        v = d[j - 1] + b
-                    if c < w - 1 and d[j + 1] + b < v:
-                        v = d[j + 1] + b
-                d[i] = v
+                    relax(i, px, py, i - w)
+                    if c > 0:
+                        relax(i, px, py, i - w - 1)
+                    if c < w - 1:
+                        relax(i, px, py, i - w + 1)
+            for c in range(w - 2, -1, -1):
+                i = r * w + c
+                if d2[i] != 0.0:
+                    relax(i, (c + 0.5) * cm, py, i + 1)
         for r in range(h - 1, -1, -1):
-            base = r * w
+            py = (r + 0.5) * cm
             for c in range(w - 1, -1, -1):
-                i = base + c
-                v = d[i]
-                if v == 0.0:
+                i = r * w + c
+                if d2[i] == 0.0:
                     continue
-                if c < w - 1 and d[i + 1] + a < v:
-                    v = d[i + 1] + a
+                px = (c + 0.5) * cm
+                if c < w - 1:
+                    relax(i, px, py, i + 1)
                 if r < h - 1:
-                    j = i + w
-                    if d[j] + a < v:
-                        v = d[j] + a
-                    if c > 0 and d[j - 1] + b < v:
-                        v = d[j - 1] + b
-                    if c < w - 1 and d[j + 1] + b < v:
-                        v = d[j + 1] + b
-                d[i] = v
-        return array("f", (v * self.cell_m for v in d))
+                    relax(i, px, py, i + w)
+                    if c > 0:
+                        relax(i, px, py, i + w - 1)
+                    if c < w - 1:
+                        relax(i, px, py, i + w + 1)
+            for c in range(1, w):
+                i = r * w + c
+                if d2[i] != 0.0:
+                    relax(i, (c + 0.5) * cm, py, i - 1)
+        return sx, sy, d2
+
+
+def edge_points(polygons, spacing_m=20.0):
+    """Points every spacing_m along every ring of the given MultiPolygons."""
+    for coords in polygons:
+        for poly in coords:
+            for ring in poly:
+                for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+                    steps = max(1, int(math.hypot((x2 - x1) * M_PER_DEG_X, (y2 - y1) * M_PER_DEG_Y) / spacing_m))
+                    for t in range(steps):
+                        yield x1 + (x2 - x1) * t / steps, y1 + (y2 - y1) * t / steps
+
+
+def disk_counts(grid, points, radius_m, cells):
+    """For each cell index in `cells`, the summed weight of points within radius_m.
+
+    Points are binned into grid cells; each query sums a disk of cells using
+    per-row prefix sums, so the cost is one short loop per row of the disk.
+    """
+    rows = {}
+    for lon, lat, w in points:
+        rc = grid.cell(lon, lat)
+        if rc:
+            row = rows.setdefault(rc[0], {})
+            row[rc[1]] = row.get(rc[1], 0) + w
+    prefix = {}
+    for r, cols in rows.items():
+        acc = array("d", [0.0]) * (grid.w + 1)
+        for c, w in cols.items():
+            acc[c + 1] += w
+        for c in range(grid.w):
+            acc[c + 1] += acc[c]
+        prefix[r] = acc
+    R = int(radius_m / grid.cell_m)
+    spans = [(dr, int(math.sqrt(R * R - dr * dr))) for dr in range(-R, R + 1)]
+    out = {}
+    for i in cells:
+        r0, c0 = divmod(i, grid.w)
+        total = 0.0
+        for dr, half in spans:
+            acc = prefix.get(r0 + dr)
+            if acc is not None:
+                total += acc[min(grid.w, c0 + half + 1)] - acc[max(0, c0 - half)]
+        out[i] = total
+    return out
 
 
 def bbox_of(features):
@@ -148,20 +225,20 @@ def multipolygon(geom):
     return geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
 
 
-def zip_access(zip_features, parks, stations, homes=None, tallies=None, park_walk_m=400, transit_walk_m=800):
+def zip_access(zip_features, parks, stations, homes, tallies=None, nearby=None,
+               park_walk_m=400, transit_walk_m=800):
     """Per-ZIP park and subway access, plus point tallies.
 
     zip_features: GeoJSON features with a "modzcta" property.
     parks: list of MultiPolygon coordinate arrays.
     stations: list of (lon, lat).
-    homes: optional (lon, lat, units) points saying where people live. When
-        given, distances are averaged over homes, so a ZIP's power plant or
-        rail yard doesn't count as much as its apartment blocks.
+    homes: (lon, lat, units) points saying where people live. Distances and
+        nearby counts are averaged over homes, so a ZIP's power plant or rail
+        yard doesn't count, and its apartment blocks count by size.
     tallies: optional {name: iterable of (lon, lat, weight)}; each ZIP gets the
         summed weight of the points that fall inside it under that name.
-
-    Without homes, distances are averaged over each ZIP's non-park cells, so a
-    ZIP isn't rewarded for being a park.
+    nearby: optional {name: (points, radius_m)}; each ZIP gets the average,
+        over its homes, of how many points lie within radius_m of a home.
     """
     grid = Grid(bbox_of(zip_features))
     zip_ids = [f["properties"]["modzcta"] for f in zip_features]
@@ -173,15 +250,11 @@ def zip_access(zip_features, parks, stations, homes=None, tallies=None, park_wal
     for coords in parks:
         grid.burn(park, coords, 1)
 
-    stop = bytearray(grid.n)
     n_stations = {}
     for lon, lat in stations:
-        rc = grid.cell(lon, lat)
-        if rc:
-            i = rc[0] * grid.w + rc[1]
-            stop[i] = 1
-            if zone[i] >= 0:
-                n_stations[zone[i]] = n_stations.get(zone[i], 0) + 1
+        k = nearest_zone(grid, zone, lon, lat)
+        if k is not None:
+            n_stations[k] = n_stations.get(k, 0) + 1
 
     counts = {}
     for name, points in (tallies or {}).items():
@@ -196,60 +269,54 @@ def zip_access(zip_features, parks, stations, homes=None, tallies=None, park_wal
         if dropped:
             print(f"    {name}: {dropped:,} outside every ZIP (parks, water, airports)", file=sys.stderr)
 
-    home = {}
-    for lon, lat, units in homes or ():
-        rc = grid.cell(lon, lat)
-        if rc:
-            i = rc[0] * grid.w + rc[1]
-            home[i] = home.get(i, 0) + units
+    print("    finding nearest parks and stations…", file=sys.stderr)
+    park_x, park_y, _ = grid.nearest(edge_points(parks), inside=park)
+    stop_x, stop_y, _ = grid.nearest(stations)
 
-    to_park = grid.distance(park)
-    to_stop = grid.distance(stop)
-
+    # Average over homes: each home's straight-line distance from its own
+    # location to the nearest park edge (zero inside a park) and station.
     n = len(zip_ids)
-    cells, sum_park, sum_stop = [0] * n, [0.0] * n, [0.0] * n
-    near_park, near_stop = [0] * n, [0] * n
-    for i in range(grid.n):
-        k = zone[i]
-        if k < 0:
+    units, w_park, w_stop, w_near_park, w_near_stop = [0.0] * n, [0.0] * n, [0.0] * n, [0.0] * n, [0.0] * n
+    home, home_zone = {}, {}
+    for lon, lat, u in homes:
+        rc = grid.cell(lon, lat)
+        k = nearest_zone(grid, zone, lon, lat)
+        if not rc or k is None:
             continue
-        if park[i]:
-            continue
-        cells[k] += 1
-        sum_park[k] += to_park[i]
-        sum_stop[k] += to_stop[i]
-        near_park[k] += to_park[i] <= park_walk_m
-        near_stop[k] += to_stop[i] <= transit_walk_m
-
-    # The same sums again, weighted by homes. A home geocoded into a park or a
-    # gap between ZIPs is assigned to the nearest ZIP like any other point.
-    units, w_park, w_stop, w_near_park, w_near_stop = [0] * n, [0.0] * n, [0.0] * n, [0] * n, [0] * n
-    for i, u in home.items():
-        r, c = divmod(i, grid.w)
-        k = nearest_zone(grid, zone, grid.west + (c + 0.5) * grid.dx, grid.north - (r + 0.5) * grid.dy)
-        if k is None:
-            continue
+        i = rc[0] * grid.w + rc[1]
+        x, y = grid.xy(lon, lat)
+        dp = 0.0 if park[i] else math.hypot(x - park_x[i], y - park_y[i])
+        ds = math.hypot(x - stop_x[i], y - stop_y[i])
         units[k] += u
-        w_park[k] += u * to_park[i]
-        w_stop[k] += u * to_stop[i]
-        w_near_park[k] += u * (to_park[i] <= park_walk_m)
-        w_near_stop[k] += u * (to_stop[i] <= transit_walk_m)
+        w_park[k] += u * dp
+        w_stop[k] += u * ds
+        w_near_park[k] += u * (dp <= park_walk_m)
+        w_near_stop[k] += u * (ds <= transit_walk_m)
+        home[i] = home.get(i, 0) + u
+        home_zone[i] = k
+
+    near = {}
+    for name, (points, radius_m) in (nearby or {}).items():
+        sums = [0.0] * n
+        for i, count in disk_counts(grid, points, radius_m, home).items():
+            k = home_zone[i]
+            if k is not None:
+                sums[k] += home[i] * count
+        near[name] = sums
 
     out = {}
     for k, z in enumerate(zip_ids):
-        if units[k]:
-            sp, ss, np_, ns, wt = w_park[k], w_stop[k], w_near_park[k], w_near_stop[k], units[k]
-        elif cells[k]:
-            sp, ss, np_, ns, wt = sum_park[k], sum_stop[k], near_park[k], near_stop[k], cells[k]
-        else:
+        wt = units[k]
+        if not wt:
             continue
         out[z] = {
-            "homes": units[k],
-            "park_dist_m": round(sp / wt),
-            "park_walk_pct": round(100 * np_ / wt, 1),
-            "subway_dist_m": round(ss / wt),
-            "subway_walk_pct": round(100 * ns / wt, 1),
+            "homes": round(wt),
+            "park_dist_m": round(w_park[k] / wt),
+            "park_walk_pct": round(100 * w_near_park[k] / wt, 1),
+            "subway_dist_m": round(w_stop[k] / wt),
+            "subway_walk_pct": round(100 * w_near_stop[k] / wt, 1),
             "stations": n_stations.get(k, 0),
+            **{name: round(sums[k] / wt, 1) for name, sums in near.items()},
             **{name: tally[k] for name, tally in counts.items()},
         }
     return out
