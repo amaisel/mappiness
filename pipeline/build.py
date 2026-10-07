@@ -51,6 +51,16 @@ PARK_TYPES = [
     "Playground", "Jointly Operated Playground", "Recreational Field/Courts",
     "Waterfront Facility", "Historic House Park", "Garden",
 ]
+# Areas the 2015 street tree census didn't survey, so "no trees" would be wrong.
+TREE_CENSUS_GAPS = {
+    "10044": "Roosevelt Island's streets are run by the Roosevelt Island Operating Corporation, not NYC Parks",
+    "11697": "Breezy Point's streets are private, inside the Breezy Point Cooperative",
+}
+# Names for ZIPs the tree census can't name (it has no trees there).
+ZIP_NAMES = {"10044": "Roosevelt Island"}
+# Per-resident figures swing widely where few people live.
+SMALL_POP = 10_000
+
 # Radii for the "around your home" counts.
 TREE_RADIUS_M = 200  # the trees on your own and neighboring blocks
 FOOD_RADIUS_M = 800  # restaurants within about a 10-minute walk
@@ -353,7 +363,10 @@ def main():
     noise_where = f"{window} AND starts_with(complaint_type, 'Noise')"
     noise_calls = grouped(DATASETS["311"], "incident_zip", "count(*)", noise_where, rf)
     noise_addrs = grouped(DATASETS["311"], "incident_zip", "count(distinct incident_address)", noise_where, rf)
-    rats = grouped(DATASETS["311"], "incident_zip", "count(*)", f"{window} AND complaint_type = 'Rodent'", rf)
+    rat_where = f"{window} AND complaint_type = 'Rodent'"
+    rats = grouped(DATASETS["311"], "incident_zip", "count(*)", rat_where, rf)
+    # Like noise, count addresses rather than calls: one Astoria building logged 447 rodent calls.
+    rat_addrs = grouped(DATASETS["311"], "incident_zip", "count(distinct incident_address)", rat_where, rf)
 
     print("Fetching parks and subway stations…", file=sys.stderr)
     parks = park_polygons(rf)
@@ -413,7 +426,7 @@ def main():
             "properties": {
                 "zip": p["modzcta"],
                 "label": p["label"],
-                "name": max(votes, key=votes.get) if votes else None,
+                "name": ZIP_NAMES.get(p["modzcta"]) or (max(votes, key=votes.get) if votes else None),
                 # every neighborhood holding at least 10% of the ZIP's trees, for search
                 "hoods": sorted((h for h, n in votes.items() if n >= 0.1 * sum(votes.values())),
                                 key=lambda h: -votes[h]),
@@ -429,6 +442,7 @@ def main():
                 "noise_calls": int(total(noise_calls)),
                 "noise_addresses": int(total(noise_addrs)),
                 "rat_calls": int(total(rats)),
+                "rat_addresses": int(total(rat_addrs)),
                 "stations": acc.get("stations", 0),
                 "homes": acc.get("homes", 0),
                 "park_walk_pct": acc.get("park_walk_pct"),
@@ -438,11 +452,12 @@ def main():
                 "jobs": acc.get("jobs", 0),
                 "day_pop": day_pop,
                 # normalized metrics the map scores on
-                "trees_near_home": acc.get("trees_near_home"),
+                "trees_near_home": None if p["modzcta"] in TREE_CENSUS_GAPS else acc.get("trees_near_home"),
+                "small_pop": pop < SMALL_POP,
                 "dogs_per_1k": per_k(total(dogs)),
                 "food_near_home": acc.get("food_near_home"),
                 "noise_addrs_per_1k": per_k(total(noise_addrs)),
-                "rats_per_1k": per_k(total(rats)),
+                "rats_per_1k": per_k(total(rat_addrs)),
                 "park_dist_m": acc.get("park_dist_m"),
                 "park_acres_near": acc.get("park_acres_near"),
                 "subway_dist_m": acc.get("subway_dist_m"),
@@ -464,6 +479,7 @@ def main():
             "sources": {**{k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
                         "subway": f"https://data.ny.gov/d/{SUBWAY}"},
             "park_rule": {"types": PARK_TYPES, "min_acres": 0},
+            "tree_census_gaps": TREE_CENSUS_GAPS,
             "radii_m": {"trees": TREE_RADIUS_M, "restaurants": FOOD_RADIUS_M, "park_acres": 800},
         },
         "features": sorted(features, key=lambda f: f["properties"]["zip"]),

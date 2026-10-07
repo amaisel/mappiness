@@ -244,7 +244,7 @@ const FACTORS = [
   { key: "dogs", letter: "D", name: "Dogs", field: "dogs_per_1k", dir: 1, unit: "per 1k people", raw: "dogs", hint: "Active dog licenses per 1,000 residents" },
   { key: "food", letter: "F", name: "Restaurants", field: "food_near_home", dir: 1, unit: "within 800 m of home", extra: (p) => `${fmt(p.restaurants)} in the ZIP`, hint: "Open restaurants within 800 m, about a 10-minute walk, of the typical home" },
   { key: "quiet", letter: "Q", name: "Quiet", field: "noise_addrs_per_1k", dir: -1, unit: "per 1k people", raw: "noise_addresses", hint: "Fewer addresses with 311 noise complaints, last 12 months" },
-  { key: "rats", letter: "R", name: "No rats", field: "rats_per_1k", dir: -1, unit: "per 1k people", raw: "rat_calls", hint: "Fewer 311 rodent complaints per 1,000 residents" },
+  { key: "rats", letter: "R", name: "No rats", field: "rats_per_1k", dir: -1, unit: "per 1k people", extra: (p) => `${fmt(p.rat_addresses)} addresses, ${fmt(p.rat_calls)} calls`, hint: "Fewer addresses with 311 rodent complaints per 1,000 residents" },
   { key: "parks", letter: "P", name: "Parks", modes: [
     { id: "acres", label: "Acres nearby", field: "park_acres_near", dir: 1, unit: "park acres within 800 m",
       extra: (p) => `nearest park ${fmt(p.park_dist_m)} m away`,
@@ -383,14 +383,15 @@ function percentiles() {
   });
 }
 function score(d) {
-  let s = 0, w = 0;
+  let s = 0, w = 0, total = 0;
   for (const f of FACTORS) {
     const p = d.pct[f.key], wt = weights[f.key];
     if (!wt) continue;
-    if (p == null) return null; // a factor you care about can't be measured here
+    total += wt;
+    if (p == null) continue; // not measured here (e.g. a gap in the tree census): score on the rest
     s += p * wt; w += wt;
   }
-  return w ? s / w : null;
+  return w && w >= total / 2 ? s / w : null;
 }
 
 // ---- map
@@ -457,10 +458,11 @@ function showCard(d, pinned) {
       <div class="score">${d.score == null ? "–" : Math.round(d.score)}<small>of 100</small></div>
     </div>
     ${p.hoods && p.hoods.length > 1 ? `<p class="hoods">Includes ${p.hoods.map(esc).join(", ")}</p>` : ""}
+    ${p.small_pop ? `<p class="hoods">Fewer than 10,000 residents, so per-resident figures (dogs, noise, rats, crime) swing widely.</p>` : ""}
     <dl>${FACTORS.map((f) => {
       const pct = d.pct[f.key];
       return `<dt><span class="mini" style="background:var(--b-${f.key});color:${f.key === "crime" ? "#1c1a10" : "#fff"}" aria-hidden="true">${f.letter}</span>
-        <span class="what"><b>${f.name}</b><em>${f.field.endsWith("_m") ? fmt(p[f.field]) : fmt1(p[f.field])} ${f.unit} · ${f.extra ? f.extra(p) : fmt(p[f.raw]) + " total"}</em></span></dt>
+        <span class="what"><b>${f.name}</b><em>${p[f.field] == null ? "Not covered by the source data" : `${f.field.endsWith("_m") ? fmt(p[f.field]) : fmt1(p[f.field])} ${f.unit} · ${f.extra ? f.extra(p) : fmt(p[f.raw]) + " total"}`}</em></span></dt>
         <dd class="pct" style="margin:0">${pct == null ? "n/a" : Math.round(pct)}<span class="track"><span class="fill" style="display:block;width:${pct ?? 0}%"></span></span></dd>`;
     }).join("")}</dl>
     ${pinned ? `<p class="note">Bars show the percentile: higher is happier, so Quiet, No rats, Low crime and distances are inverted.</p>` : ""}`;

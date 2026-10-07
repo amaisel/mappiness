@@ -75,7 +75,32 @@ The scores depend more on choices about how to measure, and some sources carry k
 | Quiet, No rats | Complete 311 records | Measures who calls 311, not only noise or rats; one building can generate tens of thousands of calls |
 | Dogs | Licensed dogs only | Licensing is far from universal, and compliance likely varies by neighborhood |
 
-Population figures (2014–2018 ACS) carry their own margins of error, especially in small ZIPs.
+Population figures (2014–2018 ACS) carry their own margins of error, especially in small ZIPs. Cards for ZIPs under 10,000 residents say so.
+
+### Sanity check against outside sources
+
+With every slider at 5, the scores were compared with what people pay to live in each ZIP, with an outside ranking, and with well-known facts for each factor.
+
+**Home prices.** A price index per ZIP was built from the Department of Finance's [2024–2025 sales](https://data.cityofnewyork.us/d/w2pb-icbu): each housing type's median compared with the citywide median for that type. Bulk portfolio sales, where every unit carries the whole deal's price, were dropped. The score's rank correlation with price is **0.50**. That's the expected range: prices also reflect schools, commute and housing type, which the score doesn't measure. Dogs (0.60), crime (0.45) and restaurants (0.46) track price most closely. Quiet and No rats run slightly against price (−0.22), consistent with research showing [311 calls rise fastest in gentrifying neighborhoods](https://psmag.com/social-justice/gentrification-increaes-noise-complaints-in-nyc/).
+
+**Outside ranking.** Neighborhoods that [Niche](https://www.niche.com/places-to-live/search/best-neighborhoods/m/new-york-city-metro-area/) ranks highly mostly land high here: the Upper West Side #5–10, Park Slope #15, Forest Hills #17, Kips Bay #19, Brooklyn Heights #24, Chelsea #25. The clear misses are Riverdale and Spuyten Duyvil (#85 and #113 here), which Niche ranks first for buying a house. Niche weighs schools, housing and cost, and Riverdale's greenery is mostly private estates, parkland and private streets that a street-tree census doesn't see.
+
+**Per factor.**
+- **Crime:** the highest rates are in Brownsville, Mott Haven, Melrose and Mount Hope, long-standing high-crime precincts; Brownsville's shooting rate is [nearly four times the city's](https://www.thetrace.org/2025/10/brownsville-ny-gun-violence-prevention/).
+- **Rats:** Central Harlem, Bed-Stuy and Clinton Hill lead, matching the city's [rat mitigation zones](https://a816-dohbesp.nyc.gov/IndicatorPublic/data-features/rat-report/).
+- **Trees:** Hunts Point ranks third. That's real: it was a MillionTreesNYC [Trees for Public Health](https://web.mit.edu/nature/projects_14/pdfs/2014-NYCMillionTrees-Debats.pdf) priority area, and its housing sits in a small, densely planted core.
+- **Subway, restaurants, parks:** eastern Queens and Staten Island have the worst subway access, Midtown and the East Village the most restaurants, and the Rockaway beaches and Upper West Side the most parkland.
+
+**What the check fixed.**
+- **Rats:** one Astoria building logged 447 rodent calls, nearly two-thirds of its ZIP's total. Rats now count addresses with complaints, as Quiet already did.
+- **Tree census gaps:** Roosevelt Island (streets run by RIOC) and Breezy Point (private co-op streets) showed zero trees because the 2015 census didn't survey them. They now show "not covered", and the score uses their other factors.
+- **Roosevelt Island:** now has a name.
+
+**What remains.**
+- **Self-managed communities score best on complaints.** Roosevelt Island, Battery Park City, Co-op City, Breezy Point and Starrett City have the city's lowest 311 complaint rates. Each has its own management handling maintenance, so some problems may never reach 311.
+- **ZIPs blend neighborhoods.** 11231 mixes Carroll Gardens with Red Hook, 10013 mixes Tribeca with SoHo and Chinatown, and 11101 mixes Long Island City's towers with the Sunnyside rail yards.
+- **Equal weights favor dense, walkable areas.** Manhattan ZIPs average 62 against 42–48 in the other boroughs. Suburban-style neighborhoods do better with the Nature first or Safety first presets.
+- **Rodent inspections don't fix rats.** The Health Department's [inspection data](https://data.cityofnewyork.us/d/p937-wjvj) seemed promising, but its hit rate depends on how inspectors work in each area. In rat mitigation zones they sweep whole blocks, while elsewhere they follow complaints, so the rate can't be compared across ZIPs.
 
 ## Run it
 
