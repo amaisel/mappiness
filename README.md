@@ -17,9 +17,23 @@ Boundaries and population estimates come from [Modified ZIP Code Tabulation Area
 
 ## Finding a neighborhood
 
-Below the sliders you can search by neighborhood or ZIP, filter to a borough, and sort the list by your overall score, by any single factor, or by name, best or worst first. The map dims ZIPs that don't match and zooms to the ones that do.
+In **ZIP rankings** you can search by neighborhood or ZIP, filter to a borough, and sort the list by your overall score, by any single factor, or by name, best or worst first. The map dims ZIPs that don't match and zooms to the ones that do.
 
 Search matches a ZIP's main neighborhood name, every neighborhood holding at least 10% of its street trees, and a short list of everyday names the official labels miss, such as Hell's Kitchen, Bed-Stuy, FiDi and LIC (`AKA` and `ZIP_AKA` in `pipeline/build.py`).
+
+## Neighborhood twins
+
+Which part of Manhattan feels most like Park Slope? Choose **Neighborhood twins** or click a ZIP and select **Find neighborhood twins** on its card. The starting ZIP is A. B is its closest match in another borough. Use the borough menu to narrow the search or include the whole city. Browse matches with the arrows, pick one from the B menu, or click any ZIP on the map to compare it with A. Clicking outside the current scope widens the search to All NYC.
+
+Try **11215** with Balanced weights. In the checked-in data its best cross-borough match is **10024** on the Upper West Side, at **92%**. Both have about 9.5 dog licenses per thousand residents, yet the average home has 48.6 acres of parkland nearby in 11215 and 121 in 10024.
+
+The map ranks eligible ZIPs by similarity to A. The dots compare citywide percentiles, with higher values on the right, and the numbers show the original measurements. The match percentage is 100 minus the weighted mean of the absolute percentile gaps across factors. Two ZIPs with the same overall happiness score can have very different profiles. A high match can also reflect shared drawbacks.
+
+- Only factors measured for both ZIPs count. Together they must cover at least half your chosen weight. All-zero weights give no matches.
+- Changing a slider, preset or measurement finds the best match again. **Swap ZIPs** keeps the pair and shows the reverse ranking.
+- **Copy link** captures both ZIPs, the search scope, weights and measures in the URL fragment. Opening it leaves saved preferences alone. Results may change after a data refresh.
+
+Run the matching and link tests with `node --test tests/twins.test.mjs` (Node 18+).
 
 ## How the score works
 
