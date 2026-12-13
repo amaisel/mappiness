@@ -139,7 +139,10 @@ for num, (a, center) in enumerate(zip(anchors, xy)):
     for line in geom["street"]:
         brush.line(path(line), fill="#405469", width=2)
     for k in ["food", "cafe", "bars", "culture", "retail"]:
-        for px, py in (pts[k] - center)[mask(pts[k] - center)] * [
+        # Draw the venues counted in the base 600 m circle. The variant loop's
+        # mask is left set to the last variant (150 m west), so don't reuse it.
+        rel = pts[k] - center
+        for px, py in rel[(rel**2).sum(axis=1) <= 600**2] * [
             N / 1200,
             -N / 1200,
         ] + N / 2:
