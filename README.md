@@ -2,6 +2,11 @@
 
 **Which NYC ZIP code would make you happiest?** Mappiness scores all 177 NYC ZIP codes on eight things [NYC Open Data](https://opendata.cityofnewyork.us/) and the [MTA](https://data.ny.gov/) can measure. You set how much each one matters and the map re-ranks the city as you drag.
 
+**Results**
+
+- **[Six-city study](studies/six-cities/README.md):** which neighborhood in London, Paris, Berlin, Tokyo or Barcelona is most like yours? Across 720 searches, the closest match stayed in the top three in at least 8 of 10 robustness tests 90% of the time, but kept first place only 44% of the time, so the study recommends showing a shortlist rather than a single "twin".
+- **[NYC scores vs. outside sources](#sanity-check-against-outside-sources):** with equal weights, the ZIP scores have a rank correlation of 0.50 with home prices and mostly line up with an outside neighborhood ranking.
+
 | | Factor | Metric | Source |
 |---|---|---|---|
 | **T** | Street trees | living street trees within 200 m of the average home | [2015 Street Tree Census](https://data.cityofnewyork.us/d/uvpi-gqnh), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
