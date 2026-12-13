@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findTwins, readTwinLink, twinLink } from "../docs/twins.mjs";
+import { findTwins, readTwinLink, scopeFor, twinLink } from "../docs/twins.mjs";
 
 const zip = (zip, borough, trees, parks) => ({ properties: { zip, borough }, pct: { trees, parks } });
 const start = zip("11215", "Brooklyn", 90, 10);
@@ -41,4 +41,12 @@ test("share links round trip and reject bad controls", () => {
     link.replace("near", "far"), link.replace("trees=3", "trees=11"), link.replace("parks=1", "")]) {
     assert.equal(read(bad), null);
   }
+});
+
+test("widens to All NYC when B is outside the scope, and gives up when B lacks the data", () => {
+  assert.equal(scopeFor(start, similar, "Other", weights), "Other");
+  assert.equal(scopeFor(start, neighbor, "Other", weights), "All");
+  assert.equal(scopeFor(start, similar, "Brooklyn", weights), "All");
+  assert.equal(scopeFor(gap, start, "Other", weights), null);
+  assert.equal(scopeFor(start, start, "All", weights), null);
 });

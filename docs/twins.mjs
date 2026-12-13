@@ -22,6 +22,13 @@ export function findTwins(features, origin, scope, weights) {
     a.zip.properties.zip.localeCompare(b.zip.properties.zip));
 }
 
+// The scope in which B can be compared with A: the current one if B is in it,
+// otherwise All NYC, or null if the two ZIPs don't share enough data.
+export function scopeFor(origin, match, scope, weights) {
+  if (findTwins([match], origin, scope, weights).length) return scope;
+  return findTwins([match], origin, "All", weights).length ? "All" : null;
+}
+
 // Share the inputs, so another browser can reproduce a comparison even
 // with different saved preferences. Only accept known ZIPs and controls.
 export function twinLink(origin, match, scope, factors, weights) {

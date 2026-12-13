@@ -293,7 +293,7 @@ footer a { color: var(--ink-2); }
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script type="module">
-import { findTwins, readTwinLink, twinLink } from "./twins.mjs";
+import { findTwins, readTwinLink, scopeFor, twinLink } from "./twins.mjs";
 import { drawPair } from "./pair-map.mjs";
 
 const FACTORS = [
@@ -659,7 +659,8 @@ function loadPair() {
     }
     percentiles();
     update(false);
-    el("scope").value = link.scope;
+    // After a data refresh B may no longer be in the linked scope: widen it as a map click would.
+    el("scope").value = scopeFor(link.origin, link.match, link.scope, weights) ?? link.scope;
     openTwins(link.origin, link.match);
   }
 }
@@ -709,9 +710,11 @@ function setPlace(id, d) {
 
 function compareOnMap(d) {
   if (d === origin) return;
-  if (twinRanks.has(d)) showPair(d);
-  else if (findTwins([d], origin, "All", weights).length) {
-    el("scope").value = "All";
+  const scope = scopeFor(origin, d, el("scope").value, weights);
+  if (!scope) return;
+  if (scope === el("scope").value) showPair(d);
+  else {
+    el("scope").value = scope;
     refreshPairs(d);
   }
 }

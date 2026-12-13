@@ -31,9 +31,9 @@ The map ranks eligible ZIPs by similarity to A. The dots compare citywide percen
 
 - Only factors measured for both ZIPs count. Together they must cover at least half your chosen weight. All-zero weights give no matches.
 - Changing a slider, preset or measurement finds the best match again. **Swap ZIPs** keeps the pair and shows the reverse ranking.
-- **Copy link** captures both ZIPs, the search scope, weights and measures in the URL fragment. Opening it leaves saved preferences alone. Results may change after a data refresh.
+- **Copy link** captures both ZIPs, the search scope, weights and measures in the URL fragment. Opening it leaves saved preferences alone. Results may change after a data refresh; if B is no longer in the linked scope, the search widens to All NYC.
 
-Run the matching and link tests with `node --test tests/twins.test.mjs` (Node 18+).
+Run the matching and link tests with `node --test tests/*.test.mjs` (Node 18+). GitHub Actions runs them, and compiles the pipeline, on every push and pull request.
 
 ## How the score works
 
