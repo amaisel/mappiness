@@ -10,8 +10,8 @@ To browse the results, run `python3 -m http.server -d docs 8000` from the reposi
 
 All numbers below come from the checked-in data and reproduce exactly with `rank.py` (see [Reproduction](#reproduction)).
 
-1. **A shortlist is reliable, a single answer is not.** Each of the 720 searches was rerun under ten variations: a smaller or larger circle, the center moved 150 m in each direction, more weight on one group of measurements, and no terrain. In 645 searches (90%) the original winner stayed in the top three in at least 8 of the 10 tests. Only 315 (44%) kept first place that often, and 107 (15%) kept it in all ten.
-2. **Circle size matters most.** Changing the radius from 600 m to 450 m or 800 m kept the same winner in 55% to 59% of searches. Moving the center 150 m kept it in 67% to 71%, and doubling the weight on one group kept it in 75% to 78%. What counts as "the neighborhood" changes the answer more than how the features are weighted.
+1. **A shortlist is reliable, a single answer is not.** Each of the 720 searches was rerun under ten variations: a smaller or larger circle, the center moved 150 m in each direction, more weight on one group of measurements, and no elevation relief. In 645 searches (90%) the original winner stayed in the top three in at least 8 of the 10 tests. Only 315 (44%) kept first place that often, and 107 (15%) kept it in all ten.
+2. **Circle size matters most.** Changing the radius from 600 m to 450 m or 800 m kept the same winner in 55% to 59% of searches. Moving the center 150 m kept it in 67% to 71%, dropping elevation relief in 62%, and doubling the weight on one group in 75% to 78%. Changing the radius moves the answer more than any other test.
 3. **"Similar" depends on what you care about.** Ranking on amenities alone, geography alone or street form alone picks the same winner in all three only 11 times out of 720. A version that compares places by their rank within their own city (is this one of Paris's busier spots?) agrees with the main model on 190 of 720.
 4. **A few places soak up the matches.** Nakano is the top Tokyo match for 15 of 24 New York points, and for 38 of the 120 searches into Tokyo. Limiting each destination to one use per city pair gives every point its own match, but raises the average distance by 22% and sends 315 searches outside their own top three. Allowing up to three uses costs 2.6% and moves only 14 searches out of the top three.
 5. **Stable is not the same as close.** Barri Gòtic's match in Berlin, Neukölln, wins all ten tests, yet it is the most distant of the 30 reviewed pairs: Barri Gòtic has over three times the food spots and far denser streets. Every search has a winner by construction, so the page needs a way to say "nothing here is very close."
@@ -26,7 +26,7 @@ Thirty searches, one for each direction between two cities, have written notes i
 |---|---|---|---|---|
 | Upper West Side | Barcelona | El Poblenou | 10 | Closest reviewed pair: aligned grids, similar building cover, nearly identical café counts |
 | Le Marais | New York | SoHo | 10 | Amenities and street form both pick SoHo |
-| Canary Wharf | Tokyo | Tsukiji | 2 | Similar food and retail counts hide much lower street density |
+| Canary Wharf | Tokyo | Tsukiji | 2 | Similar food and retail counts, but Canary Wharf has much lower street density |
 | Barri Gòtic | Berlin | Neukölln | 10 | Stable but the most distant reviewed pair |
 
 The notes check the model against its own measurements. They help explain results, but they are not independent validation.

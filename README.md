@@ -4,7 +4,7 @@
 
 **Results**
 
-- **[Six-city study](studies/six-cities/README.md):** which neighborhood in London, Paris, Berlin, Tokyo or Barcelona is most like yours? Across 720 searches, the closest match stayed in the top three in at least 8 of 10 robustness tests 90% of the time, but kept first place only 44% of the time, so the study recommends showing a shortlist rather than a single "twin".
+- **[Six-city study](studies/six-cities/README.md):** which neighborhood in London, Paris, Berlin, Tokyo or Barcelona is most like yours? In 90% of 720 searches, the closest match stayed in the top three in at least 8 of 10 robustness tests, but only 44% kept first place that consistently, so the study recommends showing a shortlist rather than a single "twin".
 - **[NYC scores vs. outside sources](#sanity-check-against-outside-sources):** with equal weights, the ZIP scores have a rank correlation of 0.50 with home prices and mostly line up with an outside neighborhood ranking.
 
 | | Factor | Metric | Source |
