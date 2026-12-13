@@ -116,6 +116,12 @@ With every slider at 5, the scores were compared with what people pay to live in
 - **Equal weights favor dense, walkable areas.** Manhattan ZIPs average 62 against 42–48 in the other boroughs. Suburban-style neighborhoods do better with the Nature first or Safety first presets.
 - **Rodent inspections don't fix rats.** The Health Department's [inspection data](https://data.cityofnewyork.us/d/p937-wjvj) seemed promising, but its hit rate depends on how inspectors work in each area. In rat mitigation zones they sweep whole blocks, while elsewhere they follow complaints, so the rate can't be compared across ZIPs.
 
+## Six-city experiment
+
+[Elsewhere](docs/six-cities/index.html) compares 144 locations in New York, London, Paris, Berlin, Tokyo and Barcelona. Explore three matches at a time and see how the rankings respond to moving the center or changing the radius. The sample uses a separate model and leaves the NYC ZIP scores unchanged.
+
+Serve `docs/` as described below and open [the study](http://localhost:8000/six-cities/). The [methods and reproduction guide](studies/six-cities/README.md) covers the 30 reviewed pairs and all 720 searches.
+
 ## Run it
 
 ```sh

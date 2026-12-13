@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Elsewhere • The six-city study</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header><b>Elsewhere</b><a href="#findings">Read the findings ↓</a></header>
+    <main>
+      <div class="intro">
+        <small
+          >Field study &nbsp; / &nbsp; 06 cities &nbsp; · &nbsp; 144
+          places</small
+        >
+        <h1>Where else feels like here?</h1>
+        <p>
+          Compare the same 600 m radius in two cities. Explore the three closest
+          matches, or step through 30 reviewed pairs to see where the model
+          makes sense and where it falls short.
+        </p>
+      </div>
+      <div id="status" role="status">Loading comparisons…</div>
+      <div class="box" hidden>
+        <div class="tools">
+          <select id="orig" aria-label="Starting neighborhood"></select
+          ><span>→</span
+          ><select id="dest" aria-label="Destination city"></select>
+          <div class="row">
+            <button id="prev" aria-label="Previous case">←</button
+            ><button id="next" class="primary">Next case →</button>
+          </div>
+        </div>
+        <div class="columns">
+          <div class="left">
+            <div class="maps" id="maps" aria-live="polite"></div>
+            <div class="key">
+              Same scale · North up <i style="background: #dc5134"></i>Venues
+              <i style="background: #9fcdb1"></i>Green space
+              <i style="background: #bbafa1"></i>Buildings
+            </div>
+            <div class="tabs" id="tabs"></div>
+            <div style="margin-top: 20px">
+              <small id="case" aria-live="polite"></small>
+              <p id="note"></p>
+            </div>
+            <div id="check"></div>
+          </div>
+          <div class="right">
+            <small>Neighborhood profile</small>
+            <table id="metrics"></table>
+            <p class="sub">
+              Counts refer to mapped venues. Distances start at the center and
+              can extend beyond the circle.
+            </p>
+            <details>
+              <summary>How to read these measurements</summary>
+              <div class="sub">
+                Food includes restaurants and fast food. Cafés include bakeries
+                and ice cream. Bars include pubs and clubs. Culture covers
+                museums, galleries, libraries and performance spaces. Rail uses
+                stations, halts and subway entrances. Water uses coastlines and
+                mapped water bodies of at least one hectare. Green includes
+                gardens, woodland and cemeteries. Relief is the elevation spread
+                between the 10th and 90th percentiles. Grid alignment is
+                strongest when streets follow two perpendicular axes.
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="strip" id="lenses"></div>
+      </div>
+      <article id="findings">
+        <small>Verdict &nbsp; / &nbsp; December 2026</small>
+        <h2>Show a shortlist. Let people disagree.</h2>
+        <p>
+          Keep international comparisons as a discovery tool. Start with three
+          candidates and let visitors switch between cafés and shops, physical
+          geography, and street patterns. A single answer hides too much of what
+          makes a comparison interesting.
+        </p>
+        <div class="stats">
+          <div><b>720</b>searches across 30 directions</div>
+          <div><b>44%</b>kept first place in at least 8 of 10 tests</div>
+          <div><b>90%</b>stayed in the top three in at least 8 of 10 tests</div>
+        </div>
+        <p>
+          We tracked where the original winner landed after changing the radius,
+          shifting the center and adjusting the model. In 645 searches the
+          original winner usually stayed on the shortlist. Only 315 usually kept
+          first place. These tests measure sensitivity. They cannot establish
+          whether locals would agree.
+        </p>
+        <h3>Why a whole map is harder</h3>
+        <p>
+          Nakano wins for 15 of 24 New York locations. Repeating the same name
+          across a map loses much of the fun. Limiting repeats spreads the names
+          around, but can also force weak pairings. The table shows how often
+          each approach would send a place outside its three closest options.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Uses per name</th>
+              <th>Distinct names¹</th>
+              <th>Extra distance²</th>
+              <th>Outside top 3</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Unlimited</td>
+              <td>10</td>
+              <td>—</td>
+              <td>0</td>
+            </tr>
+            <tr>
+              <td>Up to 3</td>
+              <td>12</td>
+              <td>+2.6%</td>
+              <td>14</td>
+            </tr>
+            <tr>
+              <td>Up to 2</td>
+              <td>14</td>
+              <td>+5.6%</td>
+              <td>58</td>
+            </tr>
+            <tr>
+              <td>One use</td>
+              <td>24</td>
+              <td>+22.3%</td>
+              <td>315</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="sub">
+          ¹ Median across 30 city directions, each with 24 source points. ²
+          Increase in mean model distance versus always using the nearest match,
+          across 720 searches. Each cap uses a minimum-cost assignment across
+          the full city pair.
+        </p>
+        <h3>What deserves more work?</h3>
+        <p>
+          <b>Coverage comes first.</b> About 98% of sampled New York building
+          observations had a height or level count, compared with 18% in Tokyo.
+          Building height was excluded. Footprint cover and street geometry were
+          usable across the six samples. Local venue tagging still varies.
+        </p>
+        <p>
+          <b>City DNA needs more evidence.</b> K-means with three to eight
+          groups produced weak separation. The best silhouette score was 0.16.
+          I’d leave the archetypes exploratory and put the measured differences
+          front and center.
+        </p>
+        <p>
+          <b>Test with residents.</b> Give people familiar with both cities a
+          blind choice between three suggested places and a fourth plausible
+          alternative. Include “none of these.” Check whether their choices beat
+          a simple venue-count baseline before expanding city coverage.
+        </p>
+        <details id="method">
+          <summary>Study design, caveats and sources</summary>
+          <p>
+            Each city contributes 24 hand-picked points, mostly popular and
+            central areas. The 30 examples take the first five points per city
+            and rotate destinations once each. All 144 points also search each
+            other city’s 24 candidates. Points are approximate, circles can
+            overlap and the sample excludes most neighborhoods. Each search has
+            a nearest result even if all candidates are poor.
+          </p>
+          <p>
+            We use straight-line distances in local metric coordinates,
+            eight-meter sampling for land cover and length-weighted street
+            bearings. The grid score is the magnitude of the fourth circular
+            moment of street directions. Service roads and footpaths are
+            excluded. Relief uses elevation sampled about every 35 m. Water
+            distance is capped at 1,500 m. Some coastline edges are lines and
+            the sea beyond them can appear cream. Each color dot marks one
+            mapped venue and dense clusters overlap.
+          </p>
+          <p>
+            Venue counts, distances, greenery and relief use log(1 + value).
+            Each feature is standardized across the 144 samples. Distance is the
+            square root of the mean of the three groups’ mean squared
+            differences. Lower is closer. Amenities includes five venue counts
+            and rail distance. Geography covers greenery, water and relief.
+            Urban form covers building footprints, street length per area and
+            grid alignment. The separate city-relative comparison uses each
+            feature’s within-city percentile rank. Only 190 of 720 winners
+            remained first under that alternative.
+          </p>
+          <p>
+            For each original winner we reranked the 24 candidates in ten
+            scenarios. Both cities use 450 m or 800 m instead of 600 m in two
+            tests. Four tests shift only the starting point 150 m in a cardinal
+            direction. Three tests double one group’s weight at a time. The last
+            drops relief. Correlated tests and overlapping samples limit
+            interpretation. These results describe the selected points only. No
+            resident ratings, housing costs, demographic profiles or independent
+            ground truth enter the model.
+          </p>
+        </details>
+        <p class="sub">
+          Maps and adapted data ©
+          <a href="https://www.openstreetmap.org/copyright"
+            >OpenStreetMap contributors</a
+          >,
+          <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.
+          <a href="https://download.bbbike.org/osm/bbbike/">BBBike extracts</a>
+          dated 12 December 2026. Elevation from
+          <a href="https://registry.opendata.aws/terrain-tiles/"
+            >Mapzen Terrain Tiles</a
+          >
+          via AWS,
+          <a
+            href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+            >source credits</a
+          >. <a href="profiles.csv" download>Download the measurements</a>.
+        </p>
+      </article>
+    </main>
+    <script type="module" src="study.js"></script>
+  </body>
+</html>
