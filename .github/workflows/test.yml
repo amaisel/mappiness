@@ -19,4 +19,4 @@ jobs:
       - name: Twins matching and share links
         run: node --test tests/*.test.mjs
       - name: Pipeline compiles
-        run: python3 -m py_compile pipeline/*.py
+        run: python3 -m py_compile pipeline/*.py studies/six-cities/*.py
