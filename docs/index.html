@@ -662,6 +662,7 @@ function loadPair() {
     // After a data refresh B may no longer be in the linked scope: widen it as a map click would.
     el("scope").value = scopeFor(link.origin, link.match, link.scope, weights) ?? link.scope;
     openTwins(link.origin, link.match);
+    syncSharedLink(); // on first load showPair ran before the view opened, so the URL wasn't updated
   }
 }
 
