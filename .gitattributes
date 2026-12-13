@@ -1,0 +1,4 @@
+# Generated artifacts from the six-city study
+docs/six-cities/study.json linguist-generated=true
+docs/six-cities/profiles.csv linguist-generated=true
+studies/six-cities/data/*.csv linguist-generated=true

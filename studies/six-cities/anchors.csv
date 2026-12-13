@@ -1,0 +1,145 @@
+city,name,lon,lat
+NewYork,Williamsburg,-73.9567,40.7179
+NewYork,SoHo,-74.0005,40.7233
+NewYork,Park Slope,-73.9784,40.6726
+NewYork,Upper West Side,-73.9779,40.7831
+NewYork,Chinatown,-73.9974,40.7153
+NewYork,Greenpoint,-73.9542,40.7303
+NewYork,DUMBO,-73.9894,40.7033
+NewYork,Astoria,-73.9216,40.7666
+NewYork,Lower East Side,-73.9883,40.719
+NewYork,East Village,-73.9844,40.7265
+NewYork,West Village,-74.004,40.734
+NewYork,Harlem,-73.948,40.808
+NewYork,Upper East Side,-73.9575,40.7746
+NewYork,Long Island City,-73.9483,40.7446
+NewYork,Hell’s Kitchen,-73.991,40.7622
+NewYork,Chelsea,-74.0013,40.7466
+NewYork,Times Square,-73.9851,40.758
+NewYork,Midtown East,-73.971,40.754
+NewYork,Financial District,-74.009,40.7075
+NewYork,Fort Greene,-73.974,40.688
+NewYork,Bushwick,-73.917,40.698
+NewYork,Crown Heights,-73.9518,40.671
+NewYork,Jackson Heights,-73.8878,40.7497
+NewYork,Brooklyn Heights,-73.9957,40.696
+London,Covent Garden,-0.123,51.512
+London,Shoreditch,-0.077,51.526
+London,Camden Town,-0.143,51.539
+London,Notting Hill,-0.202,51.514
+London,Canary Wharf,-0.019,51.5045
+London,Soho,-0.134,51.514
+London,Mayfair,-0.148,51.510
+London,Marylebone,-0.1515,51.52
+London,Bloomsbury,-0.1249,51.522
+London,Clerkenwell,-0.1041,51.524
+London,City of London,-0.0898,51.514
+London,Waterloo,-0.1137,51.5018
+London,Westminster,-0.129,51.498
+London,Chelsea,-0.167,51.485
+London,Pimlico,-0.136,51.489
+London,Bermondsey,-0.080,51.498
+London,King’s Cross,-0.122,51.531
+London,Islington,-0.102,51.541
+London,Paddington,-0.174,51.516
+London,South Kensington,-0.174,51.493
+London,Bethnal Green,-0.059,51.527
+London,Whitechapel,-0.062,51.517
+London,Brixton,-0.115,51.462
+London,Hackney Central,-0.056,51.546
+Paris,Le Marais,2.36,48.858
+Paris,Montmartre,2.343,48.887
+Paris,Quartier latin,2.345,48.848
+Paris,Canal Saint-Martin,2.365,48.874
+Paris,Belleville,2.384,48.874
+Paris,Les Halles,2.346,48.863
+Paris,Saint-Germain,2.333,48.854
+Paris,Opéra,2.332,48.871
+Paris,Bastille,2.37,48.853
+Paris,République,2.364,48.867
+Paris,Montparnasse,2.323,48.842
+Paris,Pigalle,2.336,48.882
+Paris,Champs-Élysées,2.306,48.871
+Paris,Invalides,2.314,48.856
+Paris,Passy,2.281,48.858
+Paris,Grenelle,2.297,48.846
+Paris,Place d’Italie,2.356,48.83
+Paris,Bercy,2.385,48.836
+Paris,Nation,2.395,48.848
+Paris,Oberkampf,2.378,48.865
+Paris,Buttes-Chaumont,2.383,48.881
+Paris,Gare du Nord,2.355,48.881
+Paris,Île Saint-Louis,2.357,48.852
+Paris,Batignolles,2.317,48.887
+Berlin,Kreuzberg,13.418,52.498
+Berlin,Prenzlauer Berg,13.42,52.54
+Berlin,Friedrichshain,13.451,52.513
+Berlin,Mitte,13.392,52.518
+Berlin,Neukölln,13.435,52.483
+Berlin,Moabit,13.341,52.529
+Berlin,Wedding,13.362,52.544
+Berlin,Schöneberg,13.353,52.49
+Berlin,Potsdamer Platz,13.376,52.51
+Berlin,Hackescher Markt,13.403,52.524
+Berlin,Alexanderplatz,13.415,52.522
+Berlin,Museumsinsel,13.4,52.52
+Berlin,Gendarmenmarkt,13.392,52.513
+Berlin,Hauptbahnhof,13.369,52.525
+Berlin,Gesundbrunnen,13.39,52.546
+Berlin,Rosenthaler Platz,13.401,52.53
+Berlin,Strausberger Platz,13.431,52.518
+Berlin,Boxhagener Platz,13.46,52.511
+Berlin,Wrangelkiez,13.443,52.5
+Berlin,Graefekiez,13.41,52.492
+Berlin,Bergmannkiez,13.394,52.489
+Berlin,Nollendorfplatz,13.353,52.499
+Berlin,Charlottenburg,13.305,52.511
+Berlin,Alt-Treptow,13.456,52.49
+Tokyo,Shibuya,139.7005,35.6595
+Tokyo,Shimokitazawa,139.667,35.661
+Tokyo,Asakusa,139.796,35.712
+Tokyo,Ginza,139.765,35.6715
+Tokyo,Nakameguro,139.6987,35.644
+Tokyo,Harajuku,139.7055,35.6708
+Tokyo,Shinjuku,139.701,35.691
+Tokyo,Akihabara,139.771,35.699
+Tokyo,Ueno,139.775,35.711
+Tokyo,Yanaka,139.765,35.726
+Tokyo,Roppongi,139.731,35.663
+Tokyo,Daikanyama,139.704,35.6485
+Tokyo,Ebisu,139.711,35.6468
+Tokyo,Ikebukuro,139.711,35.730
+Tokyo,Koenji,139.65,35.705
+Tokyo,Nakano,139.665,35.707
+Tokyo,Marunouchi,139.763,35.68
+Tokyo,Tsukiji,139.77,35.665
+Tokyo,Kagurazaka,139.739,35.701
+Tokyo,Odaiba,139.775,35.627
+Tokyo,Kiyosumi-Shirakawa,139.799,35.681
+Tokyo,Azabu-Juban,139.735,35.655
+Tokyo,Shinagawa Station,139.74,35.628
+Tokyo,Akasaka,139.7365,35.672
+Barcelona,Barri Gòtic,2.176,41.3825
+Barcelona,Gràcia,2.156,41.403
+Barcelona,El Raval,2.168,41.379
+Barcelona,La Barceloneta,2.189,41.38
+Barcelona,El Poblenou,2.204,41.401
+Barcelona,El Born,2.183,41.385
+Barcelona,Sant Antoni,2.162,41.379
+Barcelona,Poble-sec,2.164,41.373
+Barcelona,Dreta de l’Eixample,2.166,41.394
+Barcelona,Esquerra de l’Eixample,2.151,41.388
+Barcelona,Sagrada Família,2.174,41.404
+Barcelona,Sants,2.135,41.375
+Barcelona,Les Corts,2.132,41.386
+Barcelona,Sarrià,2.121,41.399
+Barcelona,Sant Gervasi,2.143,41.401
+Barcelona,El Clot,2.189,41.409
+Barcelona,Fort Pienc,2.182,41.397
+Barcelona,La Vila Olímpica,2.197,41.39
+Barcelona,Diagonal Mar,2.217,41.408
+Barcelona,El Guinardó,2.173,41.419
+Barcelona,Sant Andreu,2.19,41.436
+Barcelona,Hostafrancs,2.143,41.375
+Barcelona,La Sagrera,2.189,41.422
+Barcelona,La Ribera,2.18,41.3895
