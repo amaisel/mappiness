@@ -50,7 +50,6 @@ The proposed next step is a test with people who know both cities: a blind choic
 - **No ground truth.** No residents rated any pair, and housing costs, population and demographics are not in the model. The sensitivity tests measure how stable the rankings are, not whether they are right. The tests are also correlated with each other, and nearby circles can overlap.
 - **Small, central sample.** 24 points per city leaves out most neighborhoods, and each search always returns a winner even when every candidate is a poor fit.
 - **Uneven map data.** OpenStreetMap tagging differs by city. Building heights are tagged for about 98% of sampled New York building observations but 18% in Tokyo, so height is left out. Tokyo's relief values are mostly whole meters, a sign of coarser terrain data there; relief carries one ninth of the weight.
-- **The thumbnail maps are off.** The venue dots in `docs/six-cities/maps/*.png` were drawn for a circle 150 m west of the one measured, so the eastern edge of each circle shows no dots. The measurements and rankings are not affected. The drawing code in `measure.py` is fixed, but the images have not been regenerated, because that needs the intermediate files from the original run or a fresh extraction, which would also change the measurements.
 - **Straight-line distances.** Distances to rail and water are straight lines, not walks.
 
 ## Files
@@ -59,7 +58,7 @@ The proposed next step is a test with people who know both cities: a blind choic
 - `data/*.csv` holds all seven sampled geometries per point (the base circle, two radii and four center shifts).
 - Generated `.cache/rankings.csv` contains all 720 searches, the top three, the change in distance between first and second, the original winner's rank in ten sensitivity tests and assignment alternatives. cap1, cap2 and cap3 set limits on the number of times a destination may appear per city pair. rank1, rank2 and rank3 show the resulting matched place's position in the original independent ranking.
 - Generated `.cache/review.csv` has the 30 reviewed pairs and their notes. The first five points in each city rotate through destinations according to the offsets in rank.py.
-- The ranking script prints data diagnostics, cluster tests, assignment results and summary statistics. `docs/six-cities/maps/` contains same-scale thumbnail maps. Image corners outside the circle are excluded from the baseline measurement.
+- The ranking script prints data diagnostics, cluster tests, assignment results and summary statistics. `docs/six-cities/maps/` contains same-scale thumbnail maps, with venue dots for the measured 600 m circle. They were redrawn after a drawing fix from the same 2026-12-12 extracts that were measured (checksums match `sources.sha256`). Image corners outside the circle are excluded from the baseline measurement.
 - `notes.json` and the findings narrative in `docs/six-cities/index.html` describe this particular data snapshot. Recheck both, and this README, if you replace the data.
 
 ## Reproduction

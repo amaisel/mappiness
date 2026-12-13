@@ -146,9 +146,7 @@ for num, (a, center) in enumerate(zip(anchors, xy)):
             N / 1200,
             -N / 1200,
         ] + N / 2:
-            brush.ellipse(
-                [px - 3, py - 3, px + 3, py + 3], fill="#dc5134", outline="white"
-            )
+            brush.ellipse([px - 2, py - 2, px + 2, py + 2], fill="#e98a72")
     sheet.paste(im, ((num % 6) * N, (num // 6) * N))
 # One lossless 6 × 4 sprite per city. Only two cities load for a comparison.
 sheet.quantize(colors=16).save(
