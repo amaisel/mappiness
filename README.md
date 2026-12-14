@@ -158,4 +158,4 @@ The NYC pipeline uses only the Python standard library. Most aggregation happens
 
 ## License
 
-The code is under the [MIT License](LICENSE). The data in `docs/data/` and `studies/` is derived from [NYC Open Data](https://opendata.cityofnewyork.us/), [data.ny.gov](https://data.ny.gov/) and the U.S. Census Bureau, and stays under those sources' own terms of use.
+The code is under the [MIT License](LICENSE). The NYC data in `docs/data/` comes from [NYC Open Data](https://opendata.cityofnewyork.us/), [data.ny.gov](https://data.ny.gov/) and the U.S. Census Bureau and stays under those sources' terms. The six-city study's map data is © OpenStreetMap contributors under ODbL 1.0, with full attribution in [its README](studies/six-cities/README.md); its fonts keep their own licenses.
