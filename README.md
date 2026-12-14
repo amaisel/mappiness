@@ -155,3 +155,7 @@ The NYC pipeline uses only the Python standard library. Most aggregation happens
 - Dog licenses undercount dogs, since many owners never license them. Treat the dog metric as relative, not as a dog census.
 - 311 measures complaints, not conditions. Neighborhoods differ in how readily residents call 311.
 - MODZCTA population estimates are from the 2014–2018 ACS.
+
+## License
+
+The code is under the [MIT License](LICENSE). The data in `docs/data/` and `studies/` is derived from [NYC Open Data](https://opendata.cityofnewyork.us/), [data.ny.gov](https://data.ny.gov/) and the U.S. Census Bureau, and stays under those sources' own terms of use.
