@@ -2,6 +2,8 @@
 
 **Which NYC ZIP code would make you happiest?** Mappiness scores all 177 NYC ZIP codes on eight things [NYC Open Data](https://opendata.cityofnewyork.us/) and the [MTA](https://data.ny.gov/) can measure. You set how much each one matters and the map re-ranks the city as you drag.
 
+**[Open the map →](https://amaisel.github.io/mappiness/)** · [Six-city study](https://amaisel.github.io/mappiness/six-cities/)
+
 **Results**
 
 - **[Six-city study](studies/six-cities/README.md):** which neighborhood in London, Paris, Berlin, Tokyo or Barcelona is most like yours? In 90% of 720 searches, the closest match stayed in the top three in at least 8 of 10 robustness tests, but only 44% kept first place that consistently, so the study recommends showing a shortlist rather than a single "twin".
@@ -144,7 +146,7 @@ python3 pipeline/validate.py         # re-check totals, placement and grid math
 
 The NYC pipeline uses only the Python standard library. Most aggregation happens server-side via SoQL `GROUP BY` queries. The largest downloads are the 652,000 tree locations (about 40 MB) and the Census files (about 15 MB). The first run takes a few minutes, mostly the 311 queries; cached reruns take about 15 seconds. API responses are cached in `pipeline/.cache/`; use `python3 pipeline/build.py --refresh` to refetch. The 12-month 311 window ends just before the first of this month by default. Pass `--end YYYY-MM-DD` to the build script to choose a different cutoff. Set `SOCRATA_APP_TOKEN` to avoid throttling.
 
-`docs/` is a static site with no build step, so you can serve it with GitHub Pages by setting Pages to deploy from `/docs`.
+`docs/` is a static site with no build step. The live copy is served by GitHub Pages from `/docs` on `main`.
 
 ## Caveats
 
