@@ -96,7 +96,7 @@ The scores depend more on choices about how to measure, and some sources carry k
 | Quiet, No rats | Complete 311 records | Measures who calls 311, not only noise or rats; one building can generate tens of thousands of calls |
 | Dogs | Licensed dogs only | Licensing is far from universal, and compliance likely varies by neighborhood |
 
-Population figures (2014–2018 ACS) carry their own margins of error, especially in small ZIPs. Cards for ZIPs under 10,000 residents say so. They're also older than every count they divide, except the trees, so ZIPs that have grown since look worse than they should on noise, rats and crime, and better on dogs. In three ZIPs the data now has more homes than residents: Long Island City (11101), Lower Manhattan's 10004 and the Upper West Side's 10069. Their cards say so, and all three rank in the top four for dogs. Don't lean on their per-resident figures.
+Population figures (2014–2018 ACS) carry their own margins of error, especially in small ZIPs. Cards for ZIPs under 10,000 residents say so. They also predate the dog, 311 and crime counts by years, so ZIPs that have grown since look worse than they should on noise, rats and crime, and better on dogs. In three ZIPs the data now has more homes than residents: Long Island City (11101), Lower Manhattan's 10004 and the Upper West Side's 10069. Their cards say so, and all three rank in the top four for dogs. Don't lean on their per-resident figures.
 
 ### Sanity check against outside sources
 
@@ -108,7 +108,7 @@ With every slider at 5, the scores were compared with what people pay to live in
 
 **Per factor.**
 - **Crime:** Brownsville, Mott Haven, Melrose and Mount Hope have some of the highest felony rates per 1,000 people by day. Brownsville's shooting rate is [nearly four times the city's](https://www.thetrace.org/2025/10/brownsville-ny-gun-violence-prevention/).
-- **Rats:** the five ZIPs with the highest rates are 10004 at the tip of Manhattan, then Central Harlem (10030), Bed-Stuy (11216), Ocean Hill (11233) and Clinton Hill–Prospect Heights (11238). Harlem, Bed-Stuy and Prospect Heights are in the city's [rat mitigation zones](https://a816-dohbesp.nyc.gov/IndicatorPublic/data-features/rat-report/). 10004 isn't, and its rate is inflated by an outdated population count.
+- **Rats:** the five ZIPs with the highest rates are 10004 at the tip of Manhattan, then Central Harlem (10030), Bed-Stuy (11216), Ocean Hill (11233) and Clinton Hill–Prospect Heights (11238). Harlem, Bed-Stuy and Prospect Heights are in the city's [rat mitigation zones](https://a816-dohbesp.nyc.gov/IndicatorPublic/data-features/rat-report/). 10004 isn't, and its rate is probably inflated by the outdated population count.
 - **Trees:** Hunts Point ranks third. That's real: it was a MillionTreesNYC [Trees for Public Health](https://web.mit.edu/nature/projects_14/pdfs/2014-NYCMillionTrees-Debats.pdf) priority area, and its housing sits in a small, densely planted core.
 - **Subway, restaurants, parks:** eastern Queens and Staten Island have the worst subway access, Midtown and the East Village the most restaurants, and the Rockaway beaches and Upper West Side the most parkland.
 
