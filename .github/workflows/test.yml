@@ -22,3 +22,21 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
       - name: Pipeline compiles
         run: python3 -m py_compile pipeline/*.py studies/six-cities/*.py
+
+  study-reproduction:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studies/six-cities
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install published ranking dependencies
+        run: python -m pip install -r requirements-rank.txt
+      - name: Rebuild rankings and verify frozen artifacts
+        run: python -m unittest test_rank.py -v
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
