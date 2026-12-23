@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mappiness NYC</title>
-<meta name="description" content="Build your own NYC happiness index from street trees, dogs, restaurants, noise and rats, ZIP by ZIP.">
+<meta name="description" content="Build your own NYC happiness index from street trees, dogs, restaurants, noise, rats, parks, crime and subway access, ZIP by ZIP.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -15,7 +15,7 @@
   --panel: #ffffff;
   --ink: #17201a;
   --ink-2: #4b564e;
-  --ink-3: #7a857c;
+  --ink-3: #626d64;
   --rule: #d9ded6;
   --water: #e4ebe9;
   --edge: #ffffff;
@@ -40,14 +40,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --ground: #111613; --panel: #19201b; --ink: #e8ede7; --ink-2: #aab5ac; --ink-3: #7c887e;
+    --ground: #111613; --panel: #19201b; --ink: #e8ede7; --ink-2: #aab5ac; --ink-3: #8f9b91;
     --rule: #2c362f; --water: #0c100e; --edge: #111613; --focus: #7fd3a2;
     --ramp-lo: #26302a; --ramp-mid: #4f8f5f; --ramp-hi: #d6f5a3; --none: #2a302c;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --ground: #111613; --panel: #19201b; --ink: #e8ede7; --ink-2: #aab5ac; --ink-3: #7c887e;
+  --ground: #111613; --panel: #19201b; --ink: #e8ede7; --ink-2: #aab5ac; --ink-3: #8f9b91;
   --rule: #2c362f; --water: #0c100e; --edge: #111613; --focus: #7fd3a2;
   --ramp-lo: #26302a; --ramp-mid: #4f8f5f; --ramp-hi: #d6f5a3; --none: #2a302c;
   color-scheme: dark;
@@ -104,8 +104,9 @@ input[type="range"] { grid-column: 2 / 4; width: 100%; accent-color: var(--ink);
 input[type="range"]:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.rank li { display: grid; grid-template-columns: 3ch 5ch 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
-.rank li:hover .zip-name, .rank li.on .zip-name { text-decoration: underline; text-underline-offset: 3px; }
+.rank li { border-bottom: 1px solid var(--rule); }
+.rank button { display: grid; grid-template-columns: 3ch 5ch 1fr auto; gap: 10px; align-items: baseline; width: 100%; padding: 6px 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.rank button:hover .zip-name, .rank button[aria-pressed="true"] .zip-name { text-decoration: underline; text-underline-offset: 3px; }
 .rank .n { font: 500 .8rem var(--mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .rank .zip-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank .z { font: .8rem var(--mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -137,7 +138,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .zip.dim { opacity: .18; }
 .zip.on { opacity: 1; }
 .legend {
-  position: absolute; left: 20px; bottom: 20px; background: var(--panel); border: 1px solid var(--rule);
+  position: absolute; right: 20px; bottom: 20px; background: var(--panel); border: 1px solid var(--rule);
   border-radius: 6px; padding: 10px 12px; font-size: .78rem; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px;
 }
 .legend .bar { width: 210px; max-width: 50vw; height: 10px; display: flex; gap: 2px; }
@@ -147,11 +148,13 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .legend .nodata i { width: 12px; height: 10px; background: var(--none); border-radius: 2px; display: inline-block; }
 
 .card {
-  position: absolute; right: 20px; top: 20px; width: 300px; max-width: calc(100% - 40px);
+  position: absolute; left: 20px; top: 20px; width: 300px; max-width: calc(100% - 40px);
   background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px;
   box-shadow: 0 6px 24px rgba(0,0,0,.08); display: flex; flex-direction: column; gap: 10px;
   max-height: calc(100% - 40px); overflow-y: auto;
 }
+.card:focus { outline: none; }
+.card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .card .head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 .card h3 { margin: 0; font-family: var(--display); font-stretch: 100%; font-weight: 800; font-size: 1.3rem; line-height: 1.1; }
 .card .sub { font: .78rem var(--mono); color: var(--ink-3); }
@@ -170,18 +173,26 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .card .hoods { font-size: .76rem; color: var(--ink-2); margin: 0; }
 .card .x { background: none; border: 0; color: var(--ink-3); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 2px; }
 
+.study { margin: 0; font-size: .85rem; color: var(--ink-2); }
+.study a { color: var(--ink); }
 footer { font-size: .76rem; color: var(--ink-3); line-height: 1.5; }
 footer a { color: var(--ink-2); }
 .status { padding: 40px; color: var(--ink-2); }
 
+@media (max-width: 1050px) {
+  .legend { position: static; align-self: center; font-size: .7rem; gap: 3px; padding: 6px 10px; margin-bottom: 8px; }
+  /* Too narrow to sit beside the map, so the card goes under it. */
+  main { overflow-y: auto; }
+  #map { flex: none; height: calc(100% - 64px); }
+  .card { position: static; flex: none; width: auto; max-width: none; max-height: none; margin: 0 16px 16px; box-shadow: none; }
+}
 @media (max-width: 820px) {
   .app { grid-template-columns: 1fr; height: auto; }
   aside { overflow: visible; }
   aside { border-right: 0; border-top: 1px solid var(--rule); padding: 22px 16px; }
   main { order: -1; }
-  #map { min-height: 62vh; }
-  .card { position: static; width: auto; max-width: none; margin: 0 16px 16px; box-shadow: none; }
-  .legend { left: 12px; bottom: 12px; }
+  main { overflow: visible; }
+  #map { height: auto; min-height: 62vh; }
 }
 @media (prefers-reduced-motion: reduce) { .zip { transition: none; } }
 </style>
@@ -274,6 +285,8 @@ footer a { color: var(--ink-2); }
     </section>
 
 
+    <p class="study">Curious about other cities? The <a href="six-cities/">six-city study</a> matches neighborhoods across New York, London, Paris, Berlin, Tokyo and Barcelona.</p>
+
     <footer id="foot">
       Each factor is a percentile rank across the city's ZIP codes (MODZCTA), so 90 means better than 90% of ZIPs. The score is the weighted average.
     </footer>
@@ -285,9 +298,9 @@ footer a { color: var(--ink-2); }
       <span id="legend-title">ZIPs ranked by your score</span>
       <div class="bar" id="legend-bar"></div>
       <div class="ticks"><span>Bottom</span><span>Middle</span><span>Top</span></div>
-      <span class="nodata" id="nodata" hidden><i></i>Not enough residents to score</span>
+      <span class="nodata" id="nodata" hidden><i></i><span id="nodata-why"></span></span>
     </div>
-    <div class="card" id="card" hidden></div>
+    <div class="card" id="card" role="region" aria-label="ZIP details" tabindex="-1" hidden></div>
   </main>
 </div>
 
@@ -295,11 +308,13 @@ footer a { color: var(--ink-2); }
 <script type="module">
 import { findTwins, readTwinLink, scopeFor, twinLink } from "./twins.mjs";
 import { drawPair } from "./pair-map.mjs";
+import { percentileRanks, weightedScore } from "./score.mjs";
+import { search } from "./search.mjs";
 
 const FACTORS = [
   { key: "trees", letter: "T", name: "Street trees", field: "trees_near_home", dir: 1, unit: "trees within 200 m of home", extra: (p) => `${fmt(p.trees)} in the ZIP`, hint: "Street trees within 200 m of the typical home (2015 Tree Census)" },
   { key: "dogs", letter: "D", name: "Dogs", field: "dogs_per_1k", dir: 1, unit: "per 1k people", raw: "dogs", hint: "Active dog licenses per 1,000 residents" },
-  { key: "food", letter: "F", name: "Restaurants", field: "food_near_home", dir: 1, unit: "within 800 m of home", extra: (p) => `${fmt(p.restaurants)} in the ZIP`, hint: "Open restaurants within 800 m, about a 10-minute walk, of the typical home" },
+  { key: "food", letter: "F", name: "Restaurants", field: "food_near_home", dir: 1, unit: "within 800 m of home", extra: (p) => `${fmt(p.restaurants)} in the ZIP`, hint: "Restaurants within 800 m, about a 10-minute walk, of the typical home" },
   { key: "quiet", letter: "Q", name: "Quiet", field: "noise_addrs_per_1k", dir: -1, unit: "per 1k people", raw: "noise_addresses", hint: "Fewer addresses with 311 noise complaints, last 12 months" },
   { key: "rats", letter: "R", name: "No rats", field: "rats_per_1k", dir: -1, unit: "per 1k people", extra: (p) => `${fmt(p.rat_addresses)} addresses, ${fmt(p.rat_calls)} calls`, hint: "Fewer addresses with 311 rodent complaints per 1,000 residents" },
   { key: "parks", letter: "P", name: "Parks", modes: [
@@ -410,20 +425,10 @@ qEl.addEventListener("input", () => {
 qClear.onclick = () => { qEl.value = ""; explore.q = ""; qClear.hidden = true; refilter(true); qEl.focus(); };
 document.getElementById("more").onclick = () => { explore.all = !explore.all; renderRank(); };
 
-const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-function matches(d) {
-  const p = d.properties;
-  if (explore.borough !== "All" && p.borough !== explore.borough) return false;
-  const q = norm(explore.q);
-  if (!q) return true;
-  if (/^\d+$/.test(q)) return p.zip.startsWith(q) || p.label.includes(q);
-  // every typed word must start some word in the ZIP's names, so "lic" doesn't match "public"
-  const words = norm([p.name, ...(p.hoods || []), ...(p.aka || []), p.borough].join(" ")).split(" ");
-  return q.split(" ").every((w) => words.some((h) => h.startsWith(w)));
-}
-const filtering = () => explore.borough !== "All" || norm(explore.q) !== "";
+const filtering = () => explore.borough !== "All" || explore.q.trim() !== "";
 function refilter(zoomTo) {
-  features.forEach((d) => { d.match = matches(d); });
+  const hits = search(features, explore.q);
+  features.forEach((d) => { d.match = hits.has(d) && (explore.borough === "All" || d.properties.borough === explore.borough); });
   boroughsEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.textContent === explore.borough));
   paint(); renderRank();
   if (zoomTo) zoomToMatches();
@@ -432,28 +437,11 @@ function refilter(zoomTo) {
 // ---- scoring
 function percentiles() {
   FACTORS.forEach((f) => {
-    const vals = features.map((d) => d.properties[f.field]).filter((v) => v != null).sort(d3.ascending);
-    features.forEach((d) => {
-      const v = d.properties[f.field];
-      if (v == null) { d.pct[f.key] = null; return; }
-      // mid-rank percentile so ties share a value
-      const lo = d3.bisectLeft(vals, v), hi = d3.bisectRight(vals, v);
-      const p = ((lo + hi) / 2) / vals.length * 100;
-      d.pct[f.key] = f.dir > 0 ? p : 100 - p;
-    });
+    const ranks = percentileRanks(features.map((d) => d.properties[f.field]), f.dir);
+    features.forEach((d, i) => { d.pct[f.key] = ranks[i]; });
   });
 }
-function score(d) {
-  let s = 0, w = 0, total = 0;
-  for (const f of FACTORS) {
-    const p = d.pct[f.key], wt = weights[f.key];
-    if (!wt) continue;
-    total += wt;
-    if (p == null) continue; // not measured here (e.g. a gap in the tree census): score on the rest
-    s += p * wt; w += wt;
-  }
-  return w && w >= total / 2 ? s / w : null;
-}
+const noWeight = () => FACTORS.every((f) => !weights[f.key]);
 
 // ---- map
 let zipSel, color, svgSel, zoomer, pathGen, mapSize, overlay;
@@ -475,9 +463,9 @@ function draw() {
     .attr("class", "zip").attr("d", path)
     .on("mouseenter", (e, d) => { if (!twins && !selected) showCard(d, false); })
     .on("mouseleave", () => { if (!selected) hideCard(); })
-    .on("click", (e, d) => twins ? compareOnMap(d) : select(d));
+    .on("click", (e, d) => { openedFromList = false; twins ? compareOnMap(d) : select(d); });
   if (twins) zipSel.append("title");
-  zoomer = d3.zoom().scaleExtent([1, 12]).on("zoom", (e) => {
+  zoomer = d3.zoom().scaleExtent([.4, 12]).on("zoom", (e) => {
     g.attr("transform", e.transform);
     if (twins) drawMarkers(e.transform);
   });
@@ -505,16 +493,22 @@ function paint() {
     .classed("on", (d) => d === selected)
     .classed("dim", (d) => filtering() && !d.match);
 }
+// Fit the matching ZIPs, or the whole city, in the part of the map an open card leaves free.
+let autoView = "";
 function zoomToMatches(instant) {
   if (!svgSel || twins) return;
-  const hits = features.filter((d) => d.match);
+  const hits = filtering() ? features.filter((d) => d.match) : [];
+  const [w, h] = mapSize;
+  const beside = selected && getComputedStyle(card).position === "absolute";
+  const left = beside ? card.offsetLeft + card.offsetWidth : 0;
   let t = d3.zoomIdentity;
-  if (filtering() && hits.length) {
-    const [[x0, y0], [x1, y1]] = pathGen.bounds({ type: "FeatureCollection", features: hits });
-    const [w, h] = mapSize;
-    const k = Math.max(1, Math.min(12, 0.85 / Math.max((x1 - x0) / w, (y1 - y0) / h)));
-    t = d3.zoomIdentity.translate(w / 2 - k * (x0 + x1) / 2, h / 2 - k * (y0 + y1) / 2).scale(k);
+  if (hits.length || left) {
+    const [[x0, y0], [x1, y1]] = pathGen.bounds({ type: "FeatureCollection", features: hits.length ? hits : features });
+    const fill = hits.length ? 0.85 : 0.95;
+    const k = Math.min(hits.length ? 12 : 1, fill * (w - left) / (x1 - x0), fill * h / (y1 - y0));
+    t = d3.zoomIdentity.translate((w + left) / 2 - k * (x0 + x1) / 2, h / 2 - k * (y0 + y1) / 2).scale(k);
   }
+  autoView = String(t);
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   (instant || reduce ? svgSel : svgSel.transition().duration(600)).call(zoomer.transform, t);
 }
@@ -538,6 +532,7 @@ function showCard(d, pinned) {
     </div>
     ${p.hoods && p.hoods.length > 1 ? `<p class="hoods">Includes ${p.hoods.map(esc).join(", ")}</p>` : ""}
     ${p.small_pop ? `<p class="hoods">Fewer than 10,000 residents, so per-resident figures (dogs, noise, rats, crime) swing widely.</p>` : ""}
+    ${p.homes > p.pop ? `<p class="hoods">The city lists more homes (${fmt(p.homes)}) than residents (${fmt(p.pop)}) here: the 2014–2018 population count misses newer buildings, so per-resident figures are probably too high.</p>` : ""}
     <dl>${FACTORS.map((f) => {
       const pct = d.pct[f.key];
       return `<dt><span class="mini" style="background:var(--b-${f.key});color:${f.key === "crime" ? "#1c1a10" : "#fff"}" aria-hidden="true">${f.letter}</span>
@@ -548,21 +543,43 @@ function showCard(d, pinned) {
   if (pinned) {
     const x = document.createElement("button");
     x.className = "x"; x.type = "button"; x.setAttribute("aria-label", "Close"); x.textContent = "×";
-    x.onclick = () => select(null);
+    x.onclick = closeCard;
     card.querySelector(".head").append(x);
     const find = document.createElement("button");
     find.className = "twin-action"; find.textContent = "Find neighborhood twins →";
-    find.onclick = () => openTwins(d);
+    find.onclick = () => { openTwins(d); el("twins-view").focus({ preventScroll: true }); };
     card.querySelector(".head").after(find);
   }
+  card.style.pointerEvents = pinned ? "" : "none"; // a hover preview mustn't block the ZIPs under it
   card.hidden = false;
 }
 function hideCard() { card.hidden = true; }
 function select(d) {
+  const wasOpen = !!selected;
   selected = selected === d ? null : d;
   if (selected) showCard(selected, true); else hideCard();
   paint(); renderRank();
+  // Make room for the card, unless the visitor has zoomed or panned somewhere themselves.
+  if (wasOpen !== !!selected && String(d3.zoomTransform(svgSel.node())) === autoView) zoomToMatches();
 }
+// From the list, move to the card: on a phone it's a long way up the page, and the
+// keyboard would otherwise have to walk there. Closing it goes back to the row.
+let openedFromList = false;
+const rowButton = (d) => document.querySelector(`#rank button[data-zip="${d.properties.zip}"]`);
+function selectFromList(d) {
+  select(d);
+  openedFromList = selected === d;
+  if (!openedFromList) return rowButton(d)?.focus();
+  card.focus({ preventScroll: true });
+  card.scrollIntoView({ block: "nearest" });
+}
+function closeCard() {
+  const d = selected;
+  select(null);
+  if (openedFromList) rowButton(d)?.focus();
+  openedFromList = false;
+}
+card.addEventListener("keydown", (e) => { if (e.key === "Escape" && selected) closeCard(); });
 
 // ---- ranking list
 const LIMIT = 8;
@@ -592,17 +609,23 @@ function renderRank() {
   const el = document.getElementById("rank");
   el.innerHTML = "";
   if (!rows.length) {
-    el.innerHTML = `<li class="empty">No ZIPs match. Try another spelling, a ZIP code, or the All boroughs filter.</li>`;
+    const why = !features.some((d) => d.match) ? "No ZIPs match. Try another spelling, a ZIP code, or the All boroughs filter."
+      : s === "score" && noWeight() ? "Every slider is at 0, so there's nothing to score. Raise at least one below."
+      : `Not enough data here to rank by ${f ? f.name.toLowerCase() : "your score"}.`;
+    el.innerHTML = `<li class="empty">${why}</li>`;
     return;
   }
   shown.forEach((d) => {
     const p = d.properties;
     const v = s === "name" || s === "score" ? d.score : d.pct[s];
     const li = document.createElement("li");
-    if (d === selected) li.className = "on";
-    li.title = [p.name, ...(p.hoods || []).slice(1)].join(" · ");
-    li.innerHTML = `<span class="n">${d.rank ?? ""}</span><span class="z">${p.zip}</span><span class="zip-name">${esc(p.name) || ""}</span><span class="s">${v == null ? "–" : Math.round(v)}</span>`;
-    li.onclick = () => select(d);
+    const row = document.createElement("button");
+    row.type = "button"; row.dataset.zip = p.zip;
+    row.setAttribute("aria-pressed", d === selected);
+    row.title = [p.name, ...(p.hoods || []).slice(1)].join(" · ");
+    row.innerHTML = `<span class="n">${d.rank ?? ""}</span><span class="z">${p.zip}</span><span class="zip-name">${esc(p.name) || ""}</span><span class="s">${v == null ? "–" : Math.round(v)}</span>`;
+    row.onclick = () => selectFromList(d);
+    li.append(row);
     el.append(li);
   });
 }
@@ -629,7 +652,8 @@ function setupTwins() {
   el("twins-view").disabled = false;
   el("twins-view").onclick = () => {
     if (twins) return;
-    const hit = filtering() && features.find(d => matches(d));
+    refilter(false); // a search typed in the last moment may not have run yet
+    const hit = filtering() && features.find(d => d.match);
     openTwins(selected || hit || origin || byZip("11215") || features[0]);
   };
   el("scores-view").onclick = () => { if (twins) setView(false); };
@@ -803,13 +827,14 @@ function update(save = true) {
   if (save) {
     try { localStorage.setItem("mappiness-weights", JSON.stringify(weights)); } catch (e) {}
   }
-  features.forEach((d) => { d.score = score(d); d.rank = null; });
+  features.forEach((d) => { d.score = weightedScore(d.pct, weights); d.rank = null; });
   const scored = features.filter((d) => d.score != null).sort((a, b) => b.score - a.score);
   scored.forEach((d, i) => { d.rank = i + 1; d.scorePct = 100 * (1 - i / scored.length); });
   if (twins) refreshPairs();
   else { paint(); renderRank(); }
   drawLegend();
   document.getElementById("nodata").hidden = twins || scored.length === features.length;
+  document.getElementById("nodata-why").textContent = noWeight() ? "No scores: every slider is at 0" : "Not enough data to score";
   if (!twins && selected) showCard(selected, true);
 }
 
@@ -831,7 +856,10 @@ fetch("data/mappiness.geojson").then((r) => {
   draw(); update(false); refilter(false);
   setupTwins();
   const w = meta.complaints_window || [];
-  document.getElementById("foot").innerHTML += ` 311 complaints cover ${w[0]} to ${w[1]}; data built ${meta.built}.
+  document.getElementById("foot").innerHTML += ` 311 complaints cover ${w[0]} to ${w[1]}; data built ${meta.built}${
+      meta.oldest_download < meta.built ? ` from downloads as old as ${meta.oldest_download}` : ""}.${
+      meta.recounted ? ` Dog licenses and complaint addresses were recounted ${meta.recounted.date}.` : ""}
+    Dog licenses are those active on ${meta.dog_license_as_of}.
     Sources: <a href="https://data.cityofnewyork.us/d/uvpi-gqnh" target="_blank" rel="noopener">Street Tree Census</a>,
     <a href="https://data.cityofnewyork.us/d/nu7n-tubp" target="_blank" rel="noopener">Dog Licensing</a>,
     <a href="https://data.cityofnewyork.us/d/43nn-pn8j" target="_blank" rel="noopener">Restaurant Inspections</a>,
