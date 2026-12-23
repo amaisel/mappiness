@@ -11,7 +11,7 @@ export function percentileRanks(values, dir = 1) {
 }
 
 // Weighted mean of a ZIP's percentiles. Factors not measured there (e.g. a gap in
-// the tree census) are skipped, but at least half the weight has to be measured.
+// the tree inventory) are skipped, but at least half the weight has to be measured.
 export function weightedScore(pct, weights) {
   let sum = 0, covered = 0, total = 0;
   for (const [key, weight] of Object.entries(weights)) {

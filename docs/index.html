@@ -312,7 +312,7 @@ import { percentileRanks, weightedScore } from "./score.mjs";
 import { search } from "./search.mjs";
 
 const FACTORS = [
-  { key: "trees", letter: "T", name: "Street trees", field: "trees_near_home", dir: 1, unit: "trees within 200 m of home", extra: (p) => `${fmt(p.trees)} in the ZIP`, hint: "Street trees within 200 m of the typical home (2015 Tree Census)" },
+  { key: "trees", letter: "T", name: "Street trees", field: "trees_near_home", dir: 1, unit: "trees within 200 m of home", extra: (p) => `${fmt(p.trees)} in the ZIP`, hint: "Street trees within 200 m of the typical home (NYC Parks inventory)" },
   { key: "dogs", letter: "D", name: "Dogs", field: "dogs_per_1k", dir: 1, unit: "per 1k people", raw: "dogs", hint: "Active dog licenses per 1,000 residents" },
   { key: "food", letter: "F", name: "Restaurants", field: "food_near_home", dir: 1, unit: "within 800 m of home", extra: (p) => `${fmt(p.restaurants)} in the ZIP`, hint: "Restaurants within 800 m, about a 10-minute walk, of the typical home" },
   { key: "quiet", letter: "Q", name: "Quiet", field: "noise_addrs_per_1k", dir: -1, unit: "per 1k people", raw: "noise_addresses", hint: "Fewer addresses with 311 noise complaints, last 12 months" },
@@ -538,7 +538,7 @@ function showCard(d, pinned) {
     </div>
     ${p.hoods && p.hoods.length > 1 ? `<p class="hoods">Includes ${p.hoods.map(esc).join(", ")}</p>` : ""}
     ${p.small_pop ? `<p class="hoods">Fewer than 10,000 residents, so per-resident figures (dogs, noise, rats, crime) swing widely.</p>` : ""}
-    ${p.homes > p.pop ? `<p class="hoods">The city lists more homes (${fmt(p.homes)}) than residents (${fmt(p.pop)}) here: the 2014–2018 population count misses newer buildings, so per-resident figures are probably too high.</p>` : ""}
+    ${p.homes > p.pop ? `<p class="hoods">The city lists more homes (${fmt(p.homes)}) than residents (${fmt(p.pop)}) here: the population is a ${meta.population_years.join("–")} survey average that can miss newer buildings, so per-resident figures may be too high.</p>` : ""}
     <dl>${FACTORS.map((f) => {
       const pct = d.pct[f.key];
       return `<dt><span class="mini" style="background:var(--b-${f.key});color:${f.key === "crime" ? "#1c1a10" : "#fff"}" aria-hidden="true">${f.letter}</span>
@@ -867,7 +867,7 @@ fetch("data/mappiness.geojson").then((r) => {
       meta.oldest_download < meta.built ? ` from downloads as old as ${meta.oldest_download}` : ""}.${
       meta.recounted ? ` Dog licenses and complaint addresses were recounted ${meta.recounted.date}.` : ""}
     Dog licenses are those active on ${meta.dog_license_as_of}.
-    Sources: <a href="https://data.cityofnewyork.us/d/uvpi-gqnh" target="_blank" rel="noopener">Street Tree Census</a>,
+    Sources: <a href="https://data.cityofnewyork.us/d/hn5i-inap" target="_blank" rel="noopener">NYC Parks tree inventory</a>,
     <a href="https://data.cityofnewyork.us/d/nu7n-tubp" target="_blank" rel="noopener">Dog Licensing</a>,
     <a href="https://data.cityofnewyork.us/d/43nn-pn8j" target="_blank" rel="noopener">Restaurant Inspections</a>,
     <a href="https://data.cityofnewyork.us/d/erm2-nwe9" target="_blank" rel="noopener">311 Service Requests</a>,
@@ -877,7 +877,9 @@ fetch("data/mappiness.geojson").then((r) => {
     (${(meta.crime_window || [])[0]} to ${(meta.crime_window || [])[1]}),
     <a href="https://lehd.ces.census.gov/data/#lodes" target="_blank" rel="noopener">Census LODES</a>,
     <a href="https://data.cityofnewyork.us/d/8zyi-kxay" target="_blank" rel="noopener">Housing Database</a>,
-    <a href="https://data.cityofnewyork.us/d/pri4-ifjk" target="_blank" rel="noopener">MODZCTA</a>.
+    <a href="https://data.cityofnewyork.us/d/pri4-ifjk" target="_blank" rel="noopener">MODZCTA</a>,
+    <a href="https://www.census.gov/programs-surveys/acs/data/summary-file.html" target="_blank" rel="noopener">American Community Survey</a>
+    (population, ${meta.population_years.join("–")}).
     Trees, restaurants, parks and subway are measured from homes (2020 Census housing units plus new construction), straight-line; walking routes are longer.
     Crime can be measured per resident, per daytime population (residents plus commuters, from Census LODES ${meta.lodes_year} jobs data) or per km².
     Tourists and other visitors aren't in any of them.`;

@@ -31,16 +31,19 @@ OUT = os.path.join(HERE, "..", "docs", "data", "mappiness.geojson")
 
 DATASETS = {
     "zips": "pri4-ifjk",  # Modified Zip Code Tabulation Areas (MODZCTA)
-    "trees": "uvpi-gqnh",  # 2015 Street Tree Census - Tree Data
+    "trees": "hn5i-inap",  # Forestry Tree Points: Parks' tree inventory, updated every 2 weeks
+    "tree_spaces": "82zj-84is",  # Forestry Planting Spaces: says which trees stand on streets
+    "neighborhoods": "uvpi-gqnh",  # 2015 Street Tree Census, used only for its neighborhood names
     "dogs": "nu7n-tubp",  # NYC Dog Licensing Dataset
     "food": "43nn-pn8j",  # DOHMH Restaurant Inspection Results
-    "311": "erm2-nwe9",  # 311 Service Requests from 2010 to Present
+    "311": "erm2-nwe9",  # 311 Service Requests from 2020 to Present
     "parks": "enfh-gkve",  # Parks Properties
     "crime": "5uac-w243",  # NYPD Complaint Data Current (Year To Date)
     "crime_history": "qgea-i56i",  # NYPD Complaint Data Historic
     "housing": "8zyi-kxay",  # DCP Housing Database by 2020 Census Block
 }
-LODES_YEAR = 2023  # latest year in LODES 8.4
+LODES_YEAR = 2024  # latest year in LODES 8.5
+ACS_YEAR = 2024  # last year of the newest 5-year American Community Survey (2020-2024)
 NYC_COUNTIES = {"36005", "36047", "36061", "36081", "36085"}  # Bronx, Kings, New York, Queens, Richmond
 SUBWAY = "39hk-dx4f"  # MTA Subway Stations (data.ny.gov), includes Staten Island Railway
 
@@ -51,11 +54,13 @@ PARK_TYPES = [
     "Playground", "Jointly Operated Playground", "Recreational Field/Courts",
     "Waterfront Facility", "Historic House Park", "Garden",
 ]
-# Areas the 2015 street tree census didn't survey, so "no trees" would be wrong.
-TREE_CENSUS_GAPS = {
+# Areas whose street trees NYC Parks doesn't manage, so "almost no trees" would be wrong.
+TREE_GAPS = {
     "10044": "Roosevelt Island's streets are run by the Roosevelt Island Operating Corporation, not NYC Parks",
     "11697": "Breezy Point's streets are private, inside the Breezy Point Cooperative",
 }
+# Census ZCTAs that no MODZCTA lists: 11439 is St. John's University, inside the map's 11432.
+EXTRA_ZCTAS = {"11432": ["11439"]}
 # Names for ZIPs the tree census can't name (it has no trees there).
 ZIP_NAMES = {"10044": "Roosevelt Island"}
 # Per-resident figures swing widely where few people live.
@@ -147,32 +152,35 @@ def fetch(url, key, refresh=False, label=None, headers=None):
 LODES_BASE = "https://lehd.ces.census.gov/data/lodes/LODES8/ny"
 
 
+def block_crosswalk(refresh=False):
+    """Every 2020 census block in New York State, with its county, ZCTA and internal point."""
+    with gzip.open(fetch(f"{LODES_BASE}/ny_xwalk.csv.gz", "lodes-ny_xwalk.csv.gz", refresh), "rt", newline="") as f:
+        yield from csv.DictReader(f)
+
+
 def block_points(refresh=False):
     """2020 census block -> (lon, lat) of its internal point, for NYC blocks."""
-    where = {}
-    with gzip.open(fetch(f"{LODES_BASE}/ny_xwalk.csv.gz", "lodes-ny_xwalk.csv.gz", refresh), "rt", newline="") as f:
-        for r in csv.DictReader(f):
-            if r["cty"] in NYC_COUNTIES:
-                where[r["tabblk2020"]] = (float(r["blklondd"]), float(r["blklatdd"]))
-    return where
+    return {r["tabblk2020"]: (float(r["blklondd"]), float(r["blklatdd"]))
+            for r in block_crosswalk(refresh) if r["cty"] in NYC_COUNTIES}
 
 
-def home_points(blocks, refresh=False):
-    """Housing units as (lon, lat, units) points, one per census block.
+def housing_units(refresh=False):
+    """2020 census block -> housing units.
 
-    2020 Census housing units plus net units completed since, from City
-    Planning's Housing Database. Tax-lot data (PLUTO) was tried first, but it
-    roughly doubles the units at large complexes such as Roosevelt Island and
+    2020 Census units plus net units completed since, from City Planning's
+    Housing Database. Tax-lot data (PLUTO) was tried first, but it roughly
+    doubles the units at large complexes such as Roosevelt Island and
     Starrett City.
     """
     since = ["comp2021", "comp2022", "comp2023", "comp2024", "cmp2025", "comp2026"]
     rows = soql(DATASETS["housing"], refresh=refresh, select="cenblock2020, cenunits20, " + ", ".join(since), limit=100000)
-    points = []
-    for r in rows:
-        units = float(r.get("cenunits20") or 0) + sum(float(r.get(c) or 0) for c in since)
-        if units > 0 and r["cenblock2020"] in blocks:
-            points.append((*blocks[r["cenblock2020"]], units))
-    return points
+    units = {r["cenblock2020"]: float(r.get("cenunits20") or 0) + sum(float(r.get(c) or 0) for c in since) for r in rows}
+    return {block: n for block, n in units.items() if n > 0}
+
+
+def home_points(blocks, refresh=False):
+    """Housing units as (lon, lat, units) points, one per census block."""
+    return [(*blocks[block], n) for block, n in housing_units(refresh).items() if block in blocks]
 
 
 def zip_features(refresh=False):
@@ -187,7 +195,7 @@ def zip_members(props):
     waterfront) appear only in the label; without them their 311 calls, dogs,
     trees and restaurants would be dropped.
     """
-    zips = props["zcta"].split(",") + props["label"].split(",")
+    zips = props["zcta"].split(",") + props["label"].split(",") + EXTRA_ZCTAS.get(props.get("modzcta"), [])
     return sorted({z.strip() for z in zips if z.strip()})
 
 
@@ -204,9 +212,25 @@ def station_points(refresh=False):
     return [(float(r["gtfs_longitude"]), float(r["gtfs_latitude"])) for r in rows]
 
 
+def street_trees(trees, spaces):
+    """(lon, lat, 1) for each tree whose planting space is on a street, not in a park."""
+    on_street = {s["globalid"] for s in spaces}
+    return [(*t["location"]["coordinates"], 1) for t in trees
+            if t.get("location") and t.get("plantingspaceglobalid") in on_street]
+
+
+def tree_rows(refresh=False):
+    """(living trees, street planting spaces) from Parks' forestry inventory."""
+    # "Full" leaves out stumps, shafts and the retired records of removed trees.
+    trees = soql(DATASETS["trees"], refresh=refresh, select="plantingspaceglobalid, location",
+                 where="tpstructure = 'Full' AND tpcondition != 'Dead'", limit=3_000_000)
+    spaces = soql(DATASETS["tree_spaces"], refresh=refresh, select="globalid, zipcode",
+                  where="pssite = 'Street'", limit=3_000_000)
+    return trees, spaces
+
+
 def tree_locations(refresh=False):
-    rows = soql(DATASETS["trees"], refresh=refresh, select="latitude, longitude", where="status = 'Alive'", limit=1_000_000)
-    return [(float(r["longitude"]), float(r["latitude"]), 1) for r in rows]
+    return street_trees(*tree_rows(refresh))
 
 
 def restaurant_locations(refresh=False):
@@ -229,6 +253,56 @@ def lodes_points(year, blocks, refresh=False):
         with gzip.open(fetch(f"{LODES_BASE}/{kind}/{fname}", f"lodes-{fname}", refresh), "rt", newline="") as f:
             out[name] = [(*blocks[r[col]], int(r["C000"])) for r in csv.DictReader(f) if r[col] in blocks]
     return out
+
+
+ACS_BASE = "https://www2.census.gov/programs-surveys/acs/summary_file"
+
+
+def acs_population(lines):
+    """Total population by ZCTA and by NYC block group, from an ACS summary file of table B01003."""
+    zctas, groups = {}, {}
+    for r in csv.DictReader(lines, delimiter="|"):
+        level, code = r["GEO_ID"][:3], r["GEO_ID"].partition("US")[2]
+        if level == "860":
+            zctas[code] = int(r["B01003_E001"])
+        elif level == "150" and code[:5] in NYC_COUNTIES:
+            groups[code] = int(r["B01003_E001"])
+    return zctas, groups
+
+
+def city_population(zctas, groups, xwalk, units):
+    """ZCTA -> residents inside New York City.
+
+    Most ZCTAs lie fully in the city and keep their published figure. A few in
+    eastern Queens and the north Bronx reach into the suburbs (11001 has 25,000
+    people, about 3,500 of them in the city). For those, each city block group's
+    residents are split across its blocks by housing units, and only the city
+    blocks in the ZCTA count.
+
+    xwalk: (block, county, ZCTA) rows; units: block -> housing units.
+    """
+    outside, group_units, share = set(), {}, {}
+    for block, county, zcta in xwalk:
+        if county not in NYC_COUNTIES:
+            outside.add(zcta)
+            continue
+        n = units.get(block, 0)
+        group_units[block[:12]] = group_units.get(block[:12], 0) + n
+        key = (zcta, block[:12])
+        share[key] = share.get(key, 0) + n
+    out, partial = {z: zctas.get(z, 0) for z, _ in share if z not in outside}, {}
+    for (zcta, group), n in share.items():
+        if zcta in outside and n:
+            partial[zcta] = partial.get(zcta, 0) + groups.get(group, 0) * n / group_units[group]
+    return {**out, **{z: round(n) for z, n in partial.items()}}
+
+
+def population(units, refresh=False):
+    name = f"acsdt5y{ACS_YEAR}-b01003.dat"
+    with open(fetch(f"{ACS_BASE}/{ACS_YEAR}/table-based-SF/data/5YRData/{name}", name, refresh), newline="") as f:
+        zctas, groups = acs_population(f)
+    xwalk = [(r["tabblk2020"], r["cty"], r["zcta"]) for r in block_crosswalk(refresh)]
+    return city_population(zctas, groups, xwalk, units)
 
 
 def hash_str(s):
@@ -391,12 +465,14 @@ def main():
     print("Fetching ZIP boundaries…", file=sys.stderr)
     zips = soql(DATASETS["zips"], fmt="geojson", refresh=rf, limit=500)
 
-    print("Fetching street trees…", file=sys.stderr)
-    trees = grouped(DATASETS["trees"], "zipcode", "count(*)", "status = 'Alive'", rf)
-    # Every tree is tagged with its neighborhood, so the neighborhood holding the
-    # most trees in a ZIP makes a good human-readable name for it.
+    print(f"Fetching {ACS_YEAR - 4}-{ACS_YEAR} population…", file=sys.stderr)
+    people = population(housing_units(rf), rf)
+
+    print("Fetching neighborhood names…", file=sys.stderr)
+    # The 2015 tree census tags every tree with its neighborhood, so the one holding
+    # the most trees in a ZIP makes a good human-readable name for it.
     hoods = {}
-    for r in soql(DATASETS["trees"], refresh=rf, select="zipcode, nta_name, count(*) as n",
+    for r in soql(DATASETS["neighborhoods"], refresh=rf, select="zipcode, nta_name, count(*) as n",
                   group="zipcode, nta_name", limit=50000):
         if r.get("zipcode") and r.get("nta_name"):
             hoods.setdefault(r["zipcode"], {})[r["nta_name"]] = float(r["n"])
@@ -455,7 +531,7 @@ def main():
             continue
         members = zip_members(p)
         total = lambda d: sum(d.get(z, 0) for z in members)  # noqa: E731
-        pop = int(float(p["pop_est"]))
+        pop = total(people)
         geom, area = shrink_geometry(f["geometry"])
         n_food = total(food)
         acc = reach.get(p["modzcta"], {})
@@ -481,7 +557,7 @@ def main():
                 "pop": pop,
                 "area_km2": round(area, 2),
                 # raw counts
-                "trees": int(total(trees)),
+                "trees": acc.get("trees_in_zip", 0),
                 "dogs": int(total(dogs)),
                 "restaurants": int(n_food),
                 "grade_a": int(total(grade_a)),
@@ -498,7 +574,7 @@ def main():
                 "jobs": acc.get("jobs", 0),
                 "day_pop": day_pop,
                 # normalized metrics the map scores on
-                "trees_near_home": None if p["modzcta"] in TREE_CENSUS_GAPS else acc.get("trees_near_home"),
+                "trees_near_home": None if p["modzcta"] in TREE_GAPS else acc.get("trees_near_home"),
                 "small_pop": pop < SMALL_POP,
                 "dogs_per_1k": per_1k(total(dogs), pop),
                 "food_near_home": acc.get("food_near_home"),
@@ -521,13 +597,14 @@ def main():
             "oldest_download": min(DOWNLOADED).isoformat(),
             "complaints_window": [start.isoformat(), end.isoformat()],
             "crime_window": [crime_start.isoformat(), crime_end.isoformat()],
+            "population_years": [ACS_YEAR - 4, ACS_YEAR],
             "lodes_year": LODES_YEAR,
             "dog_license_extract_year": year,
             "dog_license_as_of": dogs_as_of,
             "sources": {**{k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
                         "subway": f"https://data.ny.gov/d/{SUBWAY}"},
             "park_rule": {"types": PARK_TYPES, "min_acres": 0},
-            "tree_census_gaps": TREE_CENSUS_GAPS,
+            "tree_gaps": TREE_GAPS,
             "radii_m": {"trees": TREE_RADIUS_M, "restaurants": FOOD_RADIUS_M, "park_acres": 800},
         },
         "features": sorted(features, key=lambda f: f["properties"]["zip"]),
