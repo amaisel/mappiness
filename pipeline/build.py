@@ -59,6 +59,8 @@ TREE_GAPS = {
     "10044": "Roosevelt Island's streets are run by the Roosevelt Island Operating Corporation, not NYC Parks",
     "11697": "Breezy Point's streets are private, inside the Breezy Point Cooperative",
 }
+# Census ZCTAs that no MODZCTA lists: 11439 is St. John's University, inside the map's 11432.
+EXTRA_ZCTAS = {"11432": ["11439"]}
 # Names for ZIPs the tree census can't name (it has no trees there).
 ZIP_NAMES = {"10044": "Roosevelt Island"}
 # Per-resident figures swing widely where few people live.
@@ -193,7 +195,7 @@ def zip_members(props):
     waterfront) appear only in the label; without them their 311 calls, dogs,
     trees and restaurants would be dropped.
     """
-    zips = props["zcta"].split(",") + props["label"].split(",")
+    zips = props["zcta"].split(",") + props["label"].split(",") + EXTRA_ZCTAS.get(props.get("modzcta"), [])
     return sorted({z.strip() for z in zips if z.strip()})
 
 

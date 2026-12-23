@@ -40,13 +40,13 @@ The map ranks eligible ZIPs by similarity to A. The dots compare citywide percen
 - Changing a slider, preset or measurement finds the best match again. **Swap ZIPs** keeps the pair and shows the reverse ranking.
 - **Copy link** captures both ZIPs, the search scope, weights and measures in the URL fragment. Opening it leaves saved preferences alone. Results may change after a data refresh; if B is no longer in the linked scope, the search widens to All NYC.
 
-Run the scoring, search, matching and link tests with `node --test tests/*.test.mjs` (Node 18+), and the pipeline's geometry and counting tests with `python3 -m unittest discover -s tests -p "test_*.py"` (standard library only). The Python tests check the grid fill, nearest-distance transform, disk counts and park-acre totals against brute-force versions on small synthetic maps, plus the dog license and 311 address counts. GitHub Actions runs both, and compiles the pipeline, on pushes to `main` and on pull requests.
+Run the scoring, search, matching and link tests with `node --test tests/*.test.mjs` (Node 18+), and the pipeline's geometry and counting tests with `python3 -m unittest discover -s tests -p "test_*.py"` (standard library only). The Python tests check the grid fill, nearest-distance transform, disk counts and park-acre totals against brute-force versions on small synthetic maps, plus the street tree, population, dog license and 311 address counts. GitHub Actions runs both, and compiles the pipeline, on pushes to `main` and on pull requests.
 
 ## How the score works
 
 Each factor becomes a **percentile rank** across the city's ZIPs, so 90 means "better than 90% of ZIPs" (Quiet and No rats are flipped, so fewer complaints rank higher). Your score is the weighted average of those percentiles using your slider weights. The map colors ZIPs by where that score ranks, in seven bands.
 
-Percentiles keep any single factor's outliers from dominating. That matters most for noise: one Bronx address logged about 28,000 noise complaints in the 12 months the data covers. For that reason the noise metric counts *distinct incident addresses* rather than total complaints. 311 pads some street names with extra spaces, so "69 WEST   68 STREET" and "69 WEST 68 STREET" count as one address.
+Percentiles keep any single factor's outliers from dominating. That matters most for noise: one Bronx address logged about 33,000 noise complaints in the 12 months the data covers. For that reason the noise metric counts *distinct incident addresses* rather than total complaints. 311 pads some street names with extra spaces, so "69 WEST   68 STREET" and "69 WEST 68 STREET" count as one address.
 
 ### Crime
 
@@ -80,7 +80,7 @@ Each ZIP's figure is the average over its homes, weighted by units. The card als
 
 `python3 pipeline/validate.py` re-checks the inputs and the math after each build:
 
-- **Totals:** 711,426 living street trees, 97% of restaurants and 3.8 million housing units have coordinates. ZIP populations add up to 8.48 million, within 0.03% of the city total in the same survey.
+- **Totals:** 711,426 living street trees, 97% of restaurants and 3.8 million housing units have coordinates. ZIP populations add up to 8.48 million, matching the city total in the same survey to within 0.01%.
 - **Placement:** ZIPs assigned from coordinates agree with the address ZIPs in the tree and restaurant data (r = 0.997 and 0.995), and housing units agree with a second source, PLUTO (r = 0.990).
 - **Grid math:** for 300 randomly sampled residential blocks, the grid's distances match an exact search over the raw park outlines and station points to within 2 m typically (20 m for 90% of blocks). Tree and restaurant counts are typically within 3% and 0.5% of exact counts from the grid cell center. Total park area on the grid is within 1.1% of the listed acreage. For 40 of those blocks, the pipeline also checks park acres within 800 m against a 10 m grid. The median difference is 0.2 acres (1.3%), and 90% are within 1.5 acres.
 
@@ -96,9 +96,9 @@ The scores depend more on choices about how to measure, and some sources carry k
 | Quiet, No rats | Complete 311 records | Measures who calls 311, not only noise or rats; one building can generate tens of thousands of calls |
 | Dogs | Licensed dogs only | Licensing is far from universal, and compliance likely varies by neighborhood |
 
-Population figures (2020–2024 ACS) are survey averages over five years with their own margins of error, especially in small ZIPs. Cards for ZIPs under 10,000 residents say so. Fast-growing ZIPs may still be undercounted: Lower Manhattan's 10004 shows slightly more homes (3,840) than residents (3,711), and its card says so. Two other ZIPs need care because the Census draws their outlines differently from the map: the Upper West Side's 10069 and Starrett City's 11239. A block-by-block estimate puts about 10,200 people inside the map's 10069, not 6,500, and about 11,700 inside 11239, not 16,400.
+Population figures (2020–2024 ACS) are survey averages over five years with their own margins of error, especially in small ZIPs. Cards for ZIPs under 10,000 residents say so. Fast-growing ZIPs may still be undercounted: Lower Manhattan's 10004 shows slightly more homes (3,840) than residents (3,711), and its card says so. Two other ZIPs need care because the Census draws their outlines differently from the map: the Upper West Side's 10069 and Starrett City's 11239. A block-by-block estimate puts about 10,200 people inside the map's 10069, not 6,500, and about 11,700 inside 11239, not 16,400. The neighboring 10023 and 11208 absorb the difference: 10023 is probably about 5,500 people too high and 11208 about 4,600 too low.
 
-Three published areas (11001, 11040 and 11003) lie mostly in Nassau County. Only their city residents are counted, estimated by splitting each city block group's population across its blocks by housing units.
+Three census areas cross the city line: 11001 and 11040, mostly in Nassau County, and 10470, which reaches slightly into Westchester. Only their city residents are counted, estimated by splitting each city block group's population across its blocks by housing units.
 
 ### Sanity check against outside sources
 
@@ -106,7 +106,7 @@ With every slider at 5, the scores were compared with what people pay to live in
 
 **Home prices.** A price index per ZIP was built from the Department of Finance's [2024–2025 sales](https://data.cityofnewyork.us/d/w2pb-icbu): each housing type's median compared with the citywide median for that type. Bulk portfolio sales, where every unit carries the whole deal's price, were dropped. Sales under $100,000 were left out too. The score's rank correlation with price is **0.50**. Prices also reflect schools, commute and housing type, which the score doesn't measure. Dogs (0.60), restaurants (0.55) and low crime (0.48) track price most closely, then subway (0.37) and street trees (0.33). Three factors run slightly against it: Quiet (−0.23), No rats (−0.23) and Parks (−0.13). I don't know why. One possibility for the first two is that people in pricier areas call 311 more; a [Pacific Standard analysis](https://psmag.com/social-justice/gentrification-increaes-noise-complaints-in-nyc/) of 41 census tracts, not peer reviewed, found calls rising faster in gentrifying ones, though that's about growth, not price. `python3 pipeline/price_check.py` rebuilds the index and prints these figures.
 
-**Outside ranking.** Neighborhoods that [Niche](https://www.niche.com/places-to-live/search/best-neighborhoods/m/new-york-city-metro-area/) ranks highly mostly land high here: the Upper West Side #6–9 (10023–10025), Brooklyn Heights #15, Kips Bay #19, Park Slope #21, Forest Hills #23, Chelsea #27. The clear misses are Riverdale and Spuyten Duyvil (#105 and #94 here), which Niche ranks first for buying a house. Niche weighs schools, housing and cost, and Riverdale's greenery is mostly private estates, parkland and private streets that a street-tree census doesn't see.
+**Outside ranking.** Neighborhoods that [Niche](https://www.niche.com/places-to-live/search/best-neighborhoods/m/new-york-city-metro-area/) ranks highly mostly land high here: the Upper West Side #6–9 (10023–10025), Brooklyn Heights #15, Kips Bay #19, Park Slope #21, Forest Hills #23, Chelsea #27. The clear misses are Riverdale and Spuyten Duyvil (#105 and #94 here), which Niche ranks first for buying a house. Niche weighs schools, housing and cost, and Riverdale's greenery is mostly private estates, parkland and private streets that a count of city street trees doesn't include.
 
 **Per factor.**
 - **Crime:** Brownsville, East New York, Mott Haven, Mount Hope and Melrose have some of the highest felony rates per 1,000 people by day. Brownsville's shooting rate is [nearly four times the city's](https://www.thetrace.org/2025/10/brownsville-ny-gun-violence-prevention/).
@@ -170,7 +170,7 @@ The NYC pipeline uses only the Python standard library. Most aggregation happens
 - Daytime population counts commuters but not tourists, shoppers or nightlife crowds, so Times Square, SoHo and similar areas still look worse than they would with a true visitor count. LODES leaves out self-employed workers, and residents (2020–2024) and jobs (2024) cover different periods. Complaint data also reflects reporting and enforcement patterns, not only what happened.
 - Park and subway distances are straight lines. Real walks are longer, especially where highways, rail yards or water get in the way.
 - Parks cover NYC Parks property only. Federal parkland in Gateway National Recreation Area, such as Jacob Riis Park and Floyd Bennett Field, isn't in the dataset, so the western Rockaways score lower than a visitor might expect.
-- The last complete walk-every-block count of street trees was the 2015 census. The map uses Parks' inventory instead, which started from that census and has been updated since. The next citywide street-tree survey is planned for 2027.
+- The last complete walk-every-block count of street trees was the 2015 census. The map uses Parks' inventory instead, which started from that census and has been updated since. The city's next census, [Trees Count 2025](https://www.nycgovparks.org/reg/trees-count), is under way, but its street-tree results aren't published yet.
 - Dog licenses undercount dogs, since many owners never license them. Treat the dog metric as relative, not as a dog census.
 - 311 measures complaints, not conditions. Neighborhoods differ in how readily residents call 311.
 - The city's data has no rodent complaints filed through the 311 mobile app from September 17, 2025 through July 27, 2026, about eight months of the 12 counted here. The app made up about a third of rodent complaints in summer 2025. Rat rates are therefore lower than they should be, more so in ZIPs where people favor the app.

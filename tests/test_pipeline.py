@@ -194,6 +194,9 @@ class BuildHelpersTest(unittest.TestCase):
         props = {"zcta": "11211, 11249", "label": "11211,11249, 11206"}
         self.assertEqual(build.zip_members(props), ["11206", "11211", "11249"])
 
+    def test_zip_members_adds_the_unlisted_campus_zcta(self):
+        self.assertEqual(build.zip_members({"modzcta": "11432", "zcta": "11432", "label": "11432"}), ["11432", "11439"])
+
     def test_simplify_drops_collinear_points_and_keeps_corners(self):
         line = [[0, 0], [1, 0.0001], [2, 0], [3, 0], [3, 3]]
         self.assertEqual(build.simplify(line, tol=0.01), [[0, 0], [3, 0], [3, 3]])
