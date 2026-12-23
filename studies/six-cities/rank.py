@@ -13,9 +13,41 @@ cities = ["NewYork", "London", "Paris", "Berlin", "Tokyo", "Barcelona"]
 fields = (
     "food cafe bars retail culture rail green water relief built streets grid".split()
 )
-raw = pd.concat([pd.read_csv("data/" + c + ".csv") for c in cities], ignore_index=True)
+variants = ["base", "small", "large", "north", "south", "east", "west"]
+
+
+def load_profiles():
+    # measure.py assigns city + anchor index IDs and draws the map tiles in that
+    # order. Use anchors.csv rather than the incidental order of any input CSV.
+    anchors = pd.read_csv("anchors.csv")
+    if set(anchors.city) != set(cities) or not (
+        anchors.groupby("city").size().reindex(cities) == 24
+    ).all():
+        raise ValueError("expected 24 anchors in each of the six cities")
+    anchors = pd.concat([anchors[anchors.city == c] for c in cities], ignore_index=True)
+    anchors["id"] = anchors.city + anchors.groupby("city").cumcount().astype(str)
+
+    data = pd.concat([pd.read_csv("data/" + c + ".csv") for c in cities], ignore_index=True)
+    if data.duplicated(["id", "variant"]).any():
+        raise ValueError("duplicate profile/variant in input CSVs")
+    expected = pd.MultiIndex.from_product([anchors.id, variants], names=["id", "variant"])
+    actual = pd.MultiIndex.from_frame(data[["id", "variant"]])
+    if len(expected.difference(actual)) or len(actual.difference(expected)):
+        raise ValueError("missing or unexpected profile/variant in input CSVs")
+
+    ordered = data.set_index(["id", "variant"]).loc[expected].reset_index()[data.columns]
+    identity = anchors.set_index("id").loc[ordered.id].reset_index(drop=True)
+    for field in ("city", "name", "lon", "lat"):
+        if not np.array_equal(ordered[field].to_numpy(), identity[field].to_numpy()):
+            raise ValueError(f"{field} disagrees with anchors.csv")
+    values = ordered[fields].to_numpy(dtype=float)
+    if not np.isfinite(values).all() or (values[:, :9] < 0).any():
+        raise ValueError("non-finite or negative log-transformed profile feature")
+    return ordered
+
+
+raw = load_profiles()
 base = raw[raw.variant == "base"].reset_index(drop=True)
-assert len(base) == 144 and raw[fields].notna().all().all() and len(raw) == 1008
 print(base.groupby("city")[fields].median().round(1).to_string())
 print(
     "height coverage",
@@ -38,7 +70,12 @@ X = transform("base")
 def standard(k):
     x = transform(k)
     ref = x if k in ("small", "large") else X
-    return (x - ref.mean(axis=0)) / ref.std(axis=0)
+    scale = ref.std(axis=0)
+    flat = (np.ptp(ref, axis=0) == 0) | (scale == 0) | ~np.isfinite(scale)
+    if flat.any():
+        names = ", ".join(np.asarray(fields)[flat])
+        raise ValueError(f"zero variance or invalid scale for {k}: {names}")
+    return (x - ref.mean(axis=0)) / scale
 
 
 Z = standard("base")
