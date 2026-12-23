@@ -1,4 +1,4 @@
-"""Unit tests for the Python pipeline's geometry and scoring helpers.
+"""Unit tests for the Python pipeline's geometry and counting helpers.
 
 Standard library only, like the pipeline itself:
 
@@ -9,17 +9,22 @@ calculation (brute-force distances, brute-force disk sums, analytic areas) on
 small synthetic inputs, so no network or cached data is needed.
 """
 
+import datetime as dt
 import math
 import os
 import random
 import sys
+import tempfile
 import unittest
 from array import array
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pipeline"))
 
 import access  # noqa: E402
 import build  # noqa: E402
+import price_check  # noqa: E402
+import refresh_counts  # noqa: E402
 
 # A small box in Brooklyn, about 1.7 km by 1.1 km.
 WEST, SOUTH, EAST, NORTH = -73.99, 40.66, -73.97, 40.67
@@ -208,6 +213,61 @@ class BuildHelpersTest(unittest.TestCase):
         self.assertEqual(shrunk["type"], "MultiPolygon")
         self.assertEqual(len(shrunk["coordinates"][0]), 2)
         self.assertAlmostEqual(area, build.ring_area_km2(outer) - build.ring_area_km2(hole), places=9)
+
+
+class CountsTest(unittest.TestCase):
+    def test_active_dogs_uses_the_extracts_last_issue_date(self):
+        calls = []
+
+        def fake(dataset, refresh=False, **params):
+            calls.append(params)
+            if "extract_year" in params["select"]:
+                return [{"extract_year": "2026", "d": "2025-12-31T00:00:00.000"}]
+            return [{"zip": "11215", "n": "12"}]
+
+        with mock.patch.object(build, "soql", fake):
+            self.assertEqual(build.active_dogs(), ({"11215": 12.0}, "2026", "2025-12-31"))
+        self.assertEqual(calls[-1]["where"], "extract_year = '2026' AND licenseexpireddate >= '2025-12-31'")
+
+    def test_addresses_differing_only_in_spacing_count_once(self):
+        rows = [{"zip": "10023", "address": "69 WEST 68 STREET"},
+                {"zip": "10023", "address": "69 WEST   68 STREET"},
+                {"zip": "10023", "address": " 71 WEST 68 STREET"},
+                {"zip": "10024", "address": "69 WEST 68 STREET"},
+                {"zip": "10023", "address": "  "}, {"zip": "10023"}, {"address": "1 MAIN STREET"}]
+        self.assertEqual(build.distinct_addresses(rows), {"10023": 2, "10024": 1})
+
+    def test_recount_changes_only_its_fields(self):
+        before = {"zip": "11215", "pop": 2000, "noise_calls": 9, "dogs": 0, "dogs_per_1k": 0}
+        props = dict(before)
+        refresh_counts.recount(props, ["11215", "11249"], {"11215": 30.0, "11249": 10.0, "10001": 5.0}, {"11215": 4}, {})
+        self.assertEqual((props["dogs"], props["dogs_per_1k"]), (40, 20.0))
+        self.assertEqual((props["noise_addresses"], props["noise_addrs_per_1k"]), (4, 2.0))
+        self.assertEqual((props["rat_addresses"], props["rats_per_1k"]), (0, 0.0))
+        self.assertEqual({k for k in props if props[k] != before.get(k)}, set(refresh_counts.FIELDS))
+
+    def test_cached_downloads_keep_their_own_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "old.json")
+            open(path, "w").close()
+            then = dt.datetime(2026, 1, 15, 12)
+            os.utime(path, (then.timestamp(),) * 2)
+            with mock.patch.object(build, "CACHE", tmp), mock.patch.object(build, "DOWNLOADED", set()) as seen:
+                build.fetch("https://example.org/old", "old.json")
+                self.assertEqual(seen, {then.date()})
+
+
+class PriceCheckTest(unittest.TestCase):
+    def test_index_compares_within_type_and_drops_bulk_deals(self):
+        sales = [("A", "condo", 200, ("a", i)) for i in range(5)] + [("B", "condo", 100, ("b", i)) for i in range(6)]
+        bulk = [("A", "condo", 10_000, "one deal")] * price_check.BULK
+        index = price_check.price_index(sales + bulk)
+        self.assertAlmostEqual(index["A"], math.log(2))
+        self.assertAlmostEqual(index["B"], 0)
+
+    def test_percentiles_give_ties_the_same_middle_rank(self):
+        self.assertEqual(price_check.percentiles({"a": 1, "b": 2, "c": 2, "d": 9, "e": None}),
+                         {"a": 12.5, "b": 50, "c": 50, "d": 87.5})
 
 
 if __name__ == "__main__":

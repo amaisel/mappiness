@@ -102,6 +102,10 @@ ZIP_AKA = {
 }
 
 
+# Download dates of every file this run used. Cached ones can predate the build.
+DOWNLOADED = set()
+
+
 def soql(dataset, fmt="json", refresh=False, api=NYC_API, **params):
     """Run a SoQL query, caching the response on disk."""
     query = urllib.parse.urlencode({f"${k}": v for k, v in params.items()})
@@ -119,6 +123,7 @@ def fetch(url, key, refresh=False, label=None, headers=None):
     """Download url into the cache as `key` (unless already there) and return its path."""
     path = os.path.join(CACHE, key)
     if not refresh and os.path.exists(path):
+        DOWNLOADED.add(dt.date.fromtimestamp(os.path.getmtime(path)))
         return path
     headers = {"User-Agent": "mappiness/1.0", **(headers or {})}
     for attempt in range(4):
@@ -135,6 +140,7 @@ def fetch(url, key, refresh=False, label=None, headers=None):
     os.makedirs(CACHE, exist_ok=True)
     with open(path, "wb") as f:
         f.write(body)
+    DOWNLOADED.add(dt.date.today())
     return path
 
 
@@ -271,6 +277,51 @@ def grouped(dataset, zip_field, select, where=None, refresh=False):
     return {r["zip"]: float(r["n"]) for r in soql(dataset, refresh=refresh, **params) if r.get("zip")}
 
 
+def active_dogs(refresh=False):
+    """(licenses per ZIP, extract year, as-of date) for the newest dog extract.
+
+    An extract is a snapshot that stops at its last issue date, so "active" has
+    to mean active on that day. Checking expiry against today's date instead
+    drops every license whose renewal the extract is too old to hold.
+    """
+    newest = soql(DATASETS["dogs"], refresh=refresh, select="extract_year, max(licenseissueddate) as d",
+                  group="extract_year", order="extract_year DESC", limit=1)[0]
+    year, as_of = newest["extract_year"], newest["d"][:10]
+    counts = grouped(DATASETS["dogs"], "zipcode", "count(*)",
+                     f"extract_year = '{year}' AND licenseexpireddate >= '{as_of}'", refresh)
+    return counts, year, as_of
+
+
+def distinct_addresses(rows):
+    """ZIP -> number of different addresses, given 311 rows of zip and address.
+
+    311 pads some street names ("69 WEST   68 STREET" and "69 WEST 68 STREET"
+    are the same building), so runs of spaces are collapsed before counting.
+    """
+    seen = {}
+    for r in rows:
+        address = " ".join((r.get("address") or "").split())
+        if r.get("zip") and address:
+            seen.setdefault(r["zip"], set()).add(address)
+    return {z: len(a) for z, a in seen.items()}
+
+
+def complaint_addresses(where, refresh=False):
+    return distinct_addresses(soql(DATASETS["311"], refresh=refresh, where=where, limit=1_000_000,
+                                   select="incident_zip as zip, incident_address as address",
+                                   group="incident_zip, incident_address"))
+
+
+def complaint_filters(start, end):
+    """SoQL filters for noise and rodent complaints created in [start, end)."""
+    window = f"created_date >= '{start}' AND created_date < '{end}'"
+    return f"{window} AND starts_with(complaint_type, 'Noise')", f"{window} AND complaint_type = 'Rodent'"
+
+
+def per_1k(n, pop):
+    return round(1000 * n / pop, 2) if pop >= 500 else None
+
+
 # --- geometry -------------------------------------------------------------
 
 def simplify(points, tol):
@@ -335,7 +386,7 @@ def main():
     today = dt.date.today()
     end = dt.date.fromisoformat(args.end) if args.end else today.replace(day=1)
     start = end.replace(year=end.year - 1)
-    window = f"created_date >= '{start}' AND created_date < '{end}'"
+    noise_where, rat_where = complaint_filters(start, end)
 
     print("Fetching ZIP boundaries…", file=sys.stderr)
     zips = soql(DATASETS["zips"], fmt="geojson", refresh=rf, limit=500)
@@ -351,22 +402,18 @@ def main():
             hoods.setdefault(r["zipcode"], {})[r["nta_name"]] = float(r["n"])
 
     print("Fetching dog licenses…", file=sys.stderr)
-    year = soql(DATASETS["dogs"], refresh=rf, select="max(extract_year) as y")[0]["y"]
-    dogs = grouped(DATASETS["dogs"], "zipcode", "count(*)",
-                   f"extract_year = '{year}' AND licenseexpireddate >= '{today}'", rf)
+    dogs, year, dogs_as_of = active_dogs(rf)
 
     print("Fetching restaurants…", file=sys.stderr)
     food = grouped(DATASETS["food"], "zipcode", "count(distinct camis)", None, rf)
     grade_a = grouped(DATASETS["food"], "zipcode", "count(distinct camis)", "grade = 'A'", rf)
 
     print(f"Fetching 311 complaints {start} → {end} (slow)…", file=sys.stderr)
-    noise_where = f"{window} AND starts_with(complaint_type, 'Noise')"
     noise_calls = grouped(DATASETS["311"], "incident_zip", "count(*)", noise_where, rf)
-    noise_addrs = grouped(DATASETS["311"], "incident_zip", "count(distinct incident_address)", noise_where, rf)
-    rat_where = f"{window} AND complaint_type = 'Rodent'"
+    noise_addrs = complaint_addresses(noise_where, rf)
     rats = grouped(DATASETS["311"], "incident_zip", "count(*)", rat_where, rf)
     # Like noise, count addresses rather than calls: one Astoria building logged 447 rodent calls.
-    rat_addrs = grouped(DATASETS["311"], "incident_zip", "count(distinct incident_address)", rat_where, rf)
+    rat_addrs = complaint_addresses(rat_where, rf)
 
     print("Fetching parks and subway stations…", file=sys.stderr)
     parks = park_polygons(rf)
@@ -410,7 +457,6 @@ def main():
         total = lambda d: sum(d.get(z, 0) for z in members)  # noqa: E731
         pop = int(float(p["pop_est"]))
         geom, area = shrink_geometry(f["geometry"])
-        per_k = lambda n: round(1000 * n / pop, 2) if pop >= 500 else None  # noqa: E731
         n_food = total(food)
         acc = reach.get(p["modzcta"], {})
         # Daytime population: residents, minus residents who leave for work, plus
@@ -454,14 +500,14 @@ def main():
                 # normalized metrics the map scores on
                 "trees_near_home": None if p["modzcta"] in TREE_CENSUS_GAPS else acc.get("trees_near_home"),
                 "small_pop": pop < SMALL_POP,
-                "dogs_per_1k": per_k(total(dogs)),
+                "dogs_per_1k": per_1k(total(dogs), pop),
                 "food_near_home": acc.get("food_near_home"),
-                "noise_addrs_per_1k": per_k(total(noise_addrs)),
-                "rats_per_1k": per_k(total(rat_addrs)),
+                "noise_addrs_per_1k": per_1k(total(noise_addrs), pop),
+                "rats_per_1k": per_1k(total(rat_addrs), pop),
                 "park_dist_m": acc.get("park_dist_m"),
                 "park_acres_near": acc.get("park_acres_near"),
                 "subway_dist_m": acc.get("subway_dist_m"),
-                "felonies_per_1k": per_k(felonies),
+                "felonies_per_1k": per_1k(felonies, pop),
                 "felonies_per_1k_day": round(1000 * felonies / day_pop, 2) if day_pop >= 500 else None,
                 "felonies_per_km2": round(felonies / area, 1) if area else None,
             },
@@ -472,10 +518,12 @@ def main():
         "type": "FeatureCollection",
         "metadata": {
             "built": today.isoformat(),
+            "oldest_download": min(DOWNLOADED).isoformat(),
             "complaints_window": [start.isoformat(), end.isoformat()],
             "crime_window": [crime_start.isoformat(), crime_end.isoformat()],
             "lodes_year": LODES_YEAR,
             "dog_license_extract_year": year,
+            "dog_license_as_of": dogs_as_of,
             "sources": {**{k: f"https://data.cityofnewyork.us/d/{v}" for k, v in DATASETS.items()},
                         "subway": f"https://data.ny.gov/d/{SUBWAY}"},
             "park_rule": {"types": PARK_TYPES, "min_acres": 0},
@@ -487,6 +535,8 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
+    if min(DOWNLOADED) < today:
+        print(f"Some responses came from the cache, the oldest from {min(DOWNLOADED)}; --refresh refetches them.", file=sys.stderr)
     print(f"Wrote {len(features)} ZIPs → {os.path.relpath(OUT)} ({os.path.getsize(OUT) // 1024} KB)", file=sys.stderr)
 
 

@@ -12,8 +12,8 @@
 | | Factor | Metric | Source |
 |---|---|---|---|
 | **T** | Street trees | living street trees within 200 m of the average home | [2015 Street Tree Census](https://data.cityofnewyork.us/d/uvpi-gqnh), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
-| **D** | Dogs | active dog licenses per 1,000 residents | [NYC Dog Licensing](https://data.cityofnewyork.us/d/nu7n-tubp) |
-| **F** | Restaurants | open restaurants within 800 m (about a 10-minute walk) of the average home | [DOHMH Restaurant Inspections](https://data.cityofnewyork.us/d/43nn-pn8j), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
+| **D** | Dogs | dog licenses per 1,000 residents, active on the last issue date in the newest extract (Dec 31, 2025) | [NYC Dog Licensing](https://data.cityofnewyork.us/d/nu7n-tubp) |
+| **F** | Restaurants | restaurants on the Health Department's active list within 800 m (about a 10-minute walk) of the average home | [DOHMH Restaurant Inspections](https://data.cityofnewyork.us/d/43nn-pn8j), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
 | **Q** | Quiet | *fewer* distinct addresses with 311 noise complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
 | **R** | No rats | *fewer* distinct addresses with 311 rodent complaints per 1,000 residents (last 12 months) | [311 Service Requests](https://data.cityofnewyork.us/d/erm2-nwe9) |
 | **P** | Parks | *more* acres of parkland within 800 m of the average home (default), or *shorter* distance to the nearest park, playground or garden of any size, which you pick on the page | [Parks Properties](https://data.cityofnewyork.us/d/enfh-gkve), [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay) |
@@ -32,7 +32,7 @@ Search matches a ZIP's main neighborhood name, every neighborhood holding at lea
 
 Which part of Manhattan feels most like Park Slope? Choose **Neighborhood twins** or click a ZIP and select **Find neighborhood twins** on its card. The starting ZIP is A. B is its closest match in another borough. Use the borough menu to narrow the search or include the whole city. Browse matches with the arrows, pick one from the B menu, or click any ZIP on the map to compare it with A. Clicking outside the current scope widens the search to All NYC.
 
-Try **11215** with Balanced weights and the default measures (Acres nearby and Daytime pop.). In the checked-in data its best cross-borough match is **10024** on the Upper West Side, at **92%**. Both have about 9.5 dog licenses per thousand residents, yet the average home has 48.6 acres of parkland nearby in 11215 and 121 in 10024.
+Try **11215** with Balanced weights and the default measures (Acres nearby and Daytime pop.). In the checked-in data its best cross-borough match is **10024** on the Upper West Side, at **90%**. Both have about 20 dog licenses per thousand residents, yet the average home has 48.6 acres of parkland nearby in 11215 and 121 in 10024.
 
 The map ranks eligible ZIPs by similarity to A. The dots compare citywide percentiles, with higher values on the right, and the numbers show the original measurements. The match percentage is 100 minus the weighted mean of the absolute percentile gaps across factors. Two ZIPs with the same overall happiness score can have very different profiles. A high match can also reflect shared drawbacks.
 
@@ -40,13 +40,13 @@ The map ranks eligible ZIPs by similarity to A. The dots compare citywide percen
 - Changing a slider, preset or measurement finds the best match again. **Swap ZIPs** keeps the pair and shows the reverse ranking.
 - **Copy link** captures both ZIPs, the search scope, weights and measures in the URL fragment. Opening it leaves saved preferences alone. Results may change after a data refresh; if B is no longer in the linked scope, the search widens to All NYC.
 
-Run the matching and link tests with `node --test tests/*.test.mjs` (Node 18+), and the pipeline's geometry and scoring tests with `python3 -m unittest discover -s tests -p "test_*.py"` (standard library only). The Python tests check the grid fill, nearest-distance transform, disk counts and park-acre totals against brute-force versions on small synthetic maps. GitHub Actions runs both, and compiles the pipeline, on pushes to `main` and on pull requests.
+Run the scoring, search, matching and link tests with `node --test tests/*.test.mjs` (Node 18+), and the pipeline's geometry and counting tests with `python3 -m unittest discover -s tests -p "test_*.py"` (standard library only). The Python tests check the grid fill, nearest-distance transform, disk counts and park-acre totals against brute-force versions on small synthetic maps, plus the dog license and 311 address counts. GitHub Actions runs both, and compiles the pipeline, on pushes to `main` and on pull requests.
 
 ## How the score works
 
 Each factor becomes a **percentile rank** across the city's ZIPs, so 90 means "better than 90% of ZIPs" (Quiet and No rats are flipped, so fewer complaints rank higher). Your score is the weighted average of those percentiles using your slider weights. The map colors ZIPs by where that score ranks, in seven bands.
 
-Percentiles keep any single factor's outliers from dominating. That matters most for noise: one Bronx address logged about 68,000 noise complaints in the last year. For that reason the noise metric counts *distinct incident addresses* rather than total complaints.
+Percentiles keep any single factor's outliers from dominating. That matters most for noise: one Bronx address logged about 66,000 noise complaints in the 12 months the data covers. For that reason the noise metric counts *distinct incident addresses* rather than total complaints. 311 pads some street names with extra spaces, so "69 WEST   68 STREET" and "69 WEST 68 STREET" count as one address.
 
 ### Crime
 
@@ -64,7 +64,7 @@ These four factors are measured from where people live, not across a ZIP's whole
 
 - **Homes:** 2020 Census housing units by census block plus net units completed since, from City Planning's [Housing Database](https://data.cityofnewyork.us/d/8zyi-kxay): 3.8 million units, each block placed at its Census internal point. City tax-lot data (PLUTO) agrees ZIP by ZIP (r = 0.989), but it roughly doubles the units at large complexes such as Roosevelt Island and Starrett City.
 - **Street trees:** every living tree within 200 m of the home, about your block and the next ones over.
-- **Restaurants:** every open restaurant within 800 m, about a 10-minute walk. About 3% of restaurants have no coordinates, mostly airport terminals and new permits; they're left out.
+- **Restaurants:** every restaurant on the Health Department's active list within 800 m, about a 10-minute walk. About 13% of them have applied for a permit but haven't been inspected yet, so some may not be open. About 3% of restaurants have no coordinates, mostly airport terminals and new permits; they're left out.
 - **Parks**, two measures chosen with a toggle under the slider:
   - **Acres nearby** (default): acres of parkland within 800 m (about a 10-minute walk) of the home, so a big park counts for more than a pocket playground. Each 50 m cell carries the share of it that is park, measured on a 10 m sub-grid.
   - **Nearest park:** straight-line distance to the nearest park edge (zero inside a park).
@@ -88,7 +88,7 @@ The scores depend more on choices about how to measure, and some sources carry k
 
 | Factor | Data | Main uncertainty |
 |---|---|---|
-| Restaurants | Current, open restaurants only | The 800 m radius; counts every kind of food service equally |
+| Restaurants | Active list only, but about 13% are new permits not yet inspected | The 800 m radius; counts every kind of food service equally |
 | Subway | Exact station locations | Straight-line, not walking routes or service frequency |
 | Parks | Park area on the grid is within 1.1% of listed acreage | Which measure you pick: acres nearby and nearest park often rank a ZIP differently. NYC Parks land only, so federal parkland (Jacob Riis, Floyd Bennett Field) and private spaces don't count |
 | Low crime | Totals reconcile to the source within 0.05% | The denominator (residents, daytime population or km²) changes rankings more than anything else; reporting and enforcement patterns |
@@ -96,31 +96,31 @@ The scores depend more on choices about how to measure, and some sources carry k
 | Quiet, No rats | Complete 311 records | Measures who calls 311, not only noise or rats; one building can generate tens of thousands of calls |
 | Dogs | Licensed dogs only | Licensing is far from universal, and compliance likely varies by neighborhood |
 
-Population figures (2014–2018 ACS) carry their own margins of error, especially in small ZIPs. Cards for ZIPs under 10,000 residents say so.
+Population figures (2014–2018 ACS) carry their own margins of error, especially in small ZIPs. Cards for ZIPs under 10,000 residents say so. They also predate the dog, 311 and crime counts by years, so ZIPs that have grown since look worse than they should on noise, rats and crime, and better on dogs. In three ZIPs the data now has more homes than residents: Long Island City (11101), Lower Manhattan's 10004 and the Upper West Side's 10069. Their cards say so, and all three rank in the top four for dogs. Don't lean on their per-resident figures.
 
 ### Sanity check against outside sources
 
 With every slider at 5, the scores were compared with what people pay to live in each ZIP, with an outside ranking, and with well-known facts for each factor.
 
-**Home prices.** A price index per ZIP was built from the Department of Finance's [2024–2025 sales](https://data.cityofnewyork.us/d/w2pb-icbu): each housing type's median compared with the citywide median for that type. Bulk portfolio sales, where every unit carries the whole deal's price, were dropped. The score's rank correlation with price is **0.50**. That's the expected range: prices also reflect schools, commute and housing type, which the score doesn't measure. Dogs (0.60), crime (0.45) and restaurants (0.46) track price most closely. Quiet and No rats run slightly against price (−0.22), consistent with research showing [311 calls rise fastest in gentrifying neighborhoods](https://psmag.com/social-justice/gentrification-increaes-noise-complaints-in-nyc/).
+**Home prices.** A price index per ZIP was built from the Department of Finance's [2024–2025 sales](https://data.cityofnewyork.us/d/w2pb-icbu): each housing type's median compared with the citywide median for that type. Bulk portfolio sales, where every unit carries the whole deal's price, were dropped. Sales under $100,000 were left out too. The score's rank correlation with price is **0.50**. Prices also reflect schools, commute and housing type, which the score doesn't measure. Dogs (0.60), restaurants (0.55) and low crime (0.44) track price most closely, then subway (0.37) and street trees (0.34). Three factors run slightly against it: Quiet (−0.24), No rats (−0.22) and Parks (−0.13). I don't know why. One possibility for the first two is that people in pricier areas call 311 more; a [Pacific Standard analysis](https://psmag.com/social-justice/gentrification-increaes-noise-complaints-in-nyc/) of 41 census tracts, not peer reviewed, found calls rising faster in gentrifying ones, though that's about growth, not price. `python3 pipeline/price_check.py` rebuilds the index and prints these figures.
 
-**Outside ranking.** Neighborhoods that [Niche](https://www.niche.com/places-to-live/search/best-neighborhoods/m/new-york-city-metro-area/) ranks highly mostly land high here: the Upper West Side #5–10, Park Slope #15, Forest Hills #17, Kips Bay #19, Brooklyn Heights #24, Chelsea #25. The clear misses are Riverdale and Spuyten Duyvil (#113 and #85 here), which Niche ranks first for buying a house. Niche weighs schools, housing and cost, and Riverdale's greenery is mostly private estates, parkland and private streets that a street-tree census doesn't see.
+**Outside ranking.** Neighborhoods that [Niche](https://www.niche.com/places-to-live/search/best-neighborhoods/m/new-york-city-metro-area/) ranks highly mostly land high here: the Upper West Side #6–9 (10023–10025), Kips Bay #17, Park Slope #19, Forest Hills #20, Chelsea #24, Brooklyn Heights #29. The clear misses are Riverdale and Spuyten Duyvil (#113 and #83 here), which Niche ranks first for buying a house. Niche weighs schools, housing and cost, and Riverdale's greenery is mostly private estates, parkland and private streets that a street-tree census doesn't see.
 
 **Per factor.**
 - **Crime:** Brownsville, Mott Haven, Melrose and Mount Hope have some of the highest felony rates per 1,000 people by day. Brownsville's shooting rate is [nearly four times the city's](https://www.thetrace.org/2025/10/brownsville-ny-gun-violence-prevention/).
-- **Rats:** Central Harlem, Bed-Stuy and Clinton Hill are among the five ZIPs with the highest rates, matching the city's [rat mitigation zones](https://a816-dohbesp.nyc.gov/IndicatorPublic/data-features/rat-report/).
+- **Rats:** the five ZIPs with the highest rates are 10004 at the tip of Manhattan, then Central Harlem (10030), Bed-Stuy (11216), Ocean Hill (11233) and Clinton Hill–Prospect Heights (11238). Harlem, Bed-Stuy and Prospect Heights are in the city's [rat mitigation zones](https://a816-dohbesp.nyc.gov/IndicatorPublic/data-features/rat-report/). 10004 isn't, and its rate is probably inflated by the outdated population count.
 - **Trees:** Hunts Point ranks third. That's real: it was a MillionTreesNYC [Trees for Public Health](https://web.mit.edu/nature/projects_14/pdfs/2014-NYCMillionTrees-Debats.pdf) priority area, and its housing sits in a small, densely planted core.
 - **Subway, restaurants, parks:** eastern Queens and Staten Island have the worst subway access, Midtown and the East Village the most restaurants, and the Rockaway beaches and Upper West Side the most parkland.
 
 **What the check fixed.**
-- **Rats:** one Astoria building logged 447 rodent calls, nearly two-thirds of its ZIP's total. Rats now count addresses with complaints, as Quiet already did.
+- **Rats:** one Astoria building logged 447 rodent calls, 70% of its ZIP's total. Rats now count addresses with complaints, as Quiet already did.
 - **Tree census gaps:** Roosevelt Island (streets run by RIOC) and Breezy Point (private co-op streets) showed zero trees because the 2015 census didn't survey them. They now show "not covered", and the score uses their other factors.
 - **Roosevelt Island:** now has a name.
 
 **What remains.**
 - **Self-managed communities score best on complaints.** Roosevelt Island, Battery Park City (10280 and 10282), Co-op City and Breezy Point have the city's five lowest rates of addresses with 311 rodent complaints and are among the lowest for noise. Each has its own management handling maintenance, so some problems may never reach 311.
 - **ZIPs blend neighborhoods.** 11231 mixes Carroll Gardens with Red Hook, 10013 mixes Tribeca with SoHo and Chinatown, and 11101 mixes Long Island City's towers with the Sunnyside rail yards.
-- **Equal weights favor dense, walkable areas.** Manhattan ZIPs average 62 against 43–48 in the other boroughs. Suburban-style neighborhoods do better with the Nature first or Safety first presets.
+- **Equal weights favor dense, walkable areas.** Manhattan ZIPs average 63 against 43–48 in the other boroughs. Suburban-style neighborhoods do better with the Nature first or Safety first presets.
 - **Rodent inspections don't fix rats.** The Health Department's [inspection data](https://data.cityofnewyork.us/d/p937-wjvj) seemed promising, but its hit rate depends on how inspectors work in each area. In rat mitigation zones they sweep whole blocks, while elsewhere they follow complaints, so the rate can't be compared across ZIPs.
 
 ## Six-city experiment
@@ -144,7 +144,9 @@ python3 pipeline/build.py            # fetch + aggregate -> docs/data/mappiness.
 python3 pipeline/validate.py         # re-check totals, placement and grid math
 ```
 
-The NYC pipeline uses only the Python standard library. Most aggregation happens server-side via SoQL `GROUP BY` queries. The largest downloads are the 652,000 tree locations (about 40 MB) and the Census files (about 15 MB). The first run takes a few minutes, mostly the 311 queries; cached reruns take about 15 seconds. API responses are cached in `pipeline/.cache/`; use `python3 pipeline/build.py --refresh` to refetch. The 12-month 311 window ends just before the first of this month by default. Pass `--end YYYY-MM-DD` to the build script to choose a different cutoff. Set `SOCRATA_APP_TOKEN` to avoid throttling.
+The NYC pipeline uses only the Python standard library. Most aggregation happens server-side via SoQL `GROUP BY` queries. The largest downloads are the 652,000 tree locations (about 40 MB) and the Census files (about 15 MB). The first run takes a few minutes, mostly the 311 queries; cached reruns take about 15 seconds. API responses are cached in `pipeline/.cache/`; use `python3 pipeline/build.py --refresh` to refetch. A build that reuses cached files records the oldest download date in the data's metadata, and the page shows it. The 12-month 311 window ends just before the first of this month by default. Pass `--end YYYY-MM-DD` to the build script to choose a different cutoff. Set `SOCRATA_APP_TOKEN` to avoid throttling.
+
+**What's in the checked-in data.** It was built on October 7, 2026. On December 23, 2026, `pipeline/refresh_counts.py` recounted dog licenses and the noise and rodent addresses, after I fixed how both were counted; everything else is from the October build. It used the same 311 window (October 1, 2025 through September 30, 2026). Rodent call totals matched the October build in every ZIP, and noise calls were 11 higher out of 801,904. The file's metadata lists the recounted fields.
 
 `docs/` is a static site with no build step. The live copy is served by GitHub Pages from `/docs` on `main`.
 
