@@ -194,6 +194,10 @@ footer a { color: var(--ink-2); }
   main { overflow: visible; }
   #map { height: auto; min-height: 62vh; }
 }
+@media (min-width: 821px) and (max-width: 1050px) {
+  /* A chosen ZIP's card shares the pane: the whole map shrinks to make room instead of scrolling away. */
+  main.picked #map { height: 56%; min-height: 240px; }
+}
 @media (prefers-reduced-motion: reduce) { .zip { transition: none; } }
 </style>
 <link rel="stylesheet" href="twins.css">
@@ -449,7 +453,9 @@ function draw() {
   svgSel?.interrupt();
   const host = document.getElementById("map");
   host.innerHTML = "";
+  mapPane.classList.remove("picked"); // measure the full pane, so the map fills it again when the card closes
   const { width, height } = host.getBoundingClientRect();
+  mapPane.classList.toggle("picked", !!selected && !twins);
   const svg = d3.select(host).append("svg").attr("viewBox", `0 0 ${width} ${height}`)
     .attr("role", "img").attr("aria-label", "Choropleth map of NYC ZIP codes colored by mappiness score");
   if (twins) svg.attr("aria-label", "NYC ZIP codes ranked by similarity to the starting ZIP");
@@ -525,6 +531,7 @@ function drawLegend() {
 
 // ---- detail card
 const card = document.getElementById("card");
+const mapPane = document.querySelector("main");
 const fmt = d3.format(",");
 const fmt1 = (v) => (v == null ? "n/a" : v >= 100 ? fmt(Math.round(v)) : d3.format(",.1f")(v));
 function showCard(d, pinned) {
@@ -558,12 +565,14 @@ function showCard(d, pinned) {
   }
   card.style.pointerEvents = pinned ? "" : "none"; // a hover preview mustn't block the ZIPs under it
   card.hidden = false;
+  mapPane.classList.toggle("picked", pinned);
 }
-function hideCard() { card.hidden = true; }
+function hideCard() { card.hidden = true; mapPane.classList.remove("picked"); }
 function select(d) {
   const wasOpen = !!selected;
   selected = selected === d ? null : d;
   if (selected) showCard(selected, true); else hideCard();
+  mapPane.scrollTop = 0; // it may be scrolled down an earlier card
   paint(); renderRank();
   // Make room for the card, unless the visitor has zoomed or panned somewhere themselves.
   if (wasOpen !== !!selected && String(d3.zoomTransform(svgSel.node())) === autoView) zoomToMatches();
@@ -577,8 +586,8 @@ function selectFromList(d) {
   openedFromList = selected === d;
   if (!openedFromList) return rowButton(d)?.focus();
   card.focus({ preventScroll: true });
-  // Under the map, show the card from its top: it can be taller than a small screen.
-  card.scrollIntoView({ block: getComputedStyle(card).position === "absolute" ? "nearest" : "start" });
+  // On a phone, show the card from its top: it can be taller than the screen. Wider, it's already in view.
+  if (matchMedia("(max-width: 820px)").matches) card.scrollIntoView({ block: "start" });
 }
 function closeCard() {
   const d = selected;
