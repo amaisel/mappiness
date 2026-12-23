@@ -14,6 +14,7 @@ Run after `python3 pipeline/build.py` (it reuses the build's cache):
 """
 
 import bisect
+import collections
 import json
 import math
 import os
@@ -73,15 +74,22 @@ def main():
 
     blocks = build.block_points()
     homes = build.home_points(blocks)
-    trees = build.tree_locations()
+    tree_rows, spaces = build.tree_rows()
+    trees = build.street_trees(tree_rows, spaces)
+    # 11101, or 11101.0: the ZIP column is numeric. Spaces without one can't be checked.
+    space_zip = {s["globalid"]: str(s["zipcode"])[:5] for s in spaces if s.get("zipcode")}
+    tree_zips = collections.Counter(space_zip[t["plantingspaceglobalid"]] for t in tree_rows
+                                    if t.get("plantingspaceglobalid") in space_zip)
     food = build.restaurant_locations()
     parks = build.park_polygons()
     stations = build.station_points()
     passed = True
 
     print("1. Totals against the source APIs")
-    n_trees = int(build.soql(build.DATASETS["trees"], select="count(*) as n", where="status = 'Alive'")[0]["n"])
-    passed &= report("street trees", len(trees) == n_trees, f"{len(trees):,} located of {n_trees:,} alive trees")
+    unmatched = len({t.get("plantingspaceglobalid") for t in tree_rows} - {s["globalid"] for s in build.soql(
+        build.DATASETS["tree_spaces"], select="globalid", limit=3_000_000)})
+    passed &= report("street trees", unmatched / len(trees) < 0.005,
+                     f"{len(trees):,} on streets of {len(tree_rows):,} living trees; {unmatched:,} planting spaces not found")
     n_food = int(build.soql(build.DATASETS["food"], select="count(distinct camis) as n")[0]["n"])
     passed &= report("restaurants", len(food) / n_food > 0.95,
                      f"{len(food):,} located of {n_food:,} ({100 * (1 - len(food) / n_food):.1f}% have no coordinates)")
@@ -90,9 +98,13 @@ def main():
     placed = sum(p["homes"] for p in out.values())
     passed &= report("homes placed in ZIPs", abs(placed - units) / units < 0.001, f"{placed:,} of {units:,.0f}")
 
+    zctas, groups = build.acs_population(open(os.path.join(build.CACHE, f"acsdt5y{build.ACS_YEAR}-b01003.dat"), newline=""))
+    people, city = sum(p["pop"] for p in out.values()), sum(groups.values())
+    passed &= report("population", abs(people / city - 1) < 0.002, f"{people:,} residents of {city:,} in the city's block groups")
+
     print("2. Placement: coordinates vs addresses, and a second housing source")
     for name, points, address in (
-        ("street trees", trees, build.grouped(build.DATASETS["trees"], "zipcode", "count(*)", "status = 'Alive'")),
+        ("street trees", trees, tree_zips),
         ("restaurants", food, build.grouped(build.DATASETS["food"], "zipcode", "count(distinct camis)",
                                             "latitude > 40 AND longitude < -73")),
     ):

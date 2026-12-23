@@ -217,12 +217,18 @@ def street_trees(trees, spaces):
             if t.get("location") and t.get("plantingspaceglobalid") in on_street]
 
 
-def tree_locations(refresh=False):
+def tree_rows(refresh=False):
+    """(living trees, street planting spaces) from Parks' forestry inventory."""
     # "Full" leaves out stumps, shafts and the retired records of removed trees.
     trees = soql(DATASETS["trees"], refresh=refresh, select="plantingspaceglobalid, location",
                  where="tpstructure = 'Full' AND tpcondition != 'Dead'", limit=3_000_000)
-    spaces = soql(DATASETS["tree_spaces"], refresh=refresh, select="globalid", where="pssite = 'Street'", limit=3_000_000)
-    return street_trees(trees, spaces)
+    spaces = soql(DATASETS["tree_spaces"], refresh=refresh, select="globalid, zipcode",
+                  where="pssite = 'Street'", limit=3_000_000)
+    return trees, spaces
+
+
+def tree_locations(refresh=False):
+    return street_trees(*tree_rows(refresh))
 
 
 def restaurant_locations(refresh=False):

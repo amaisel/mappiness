@@ -246,6 +246,25 @@ class CountsTest(unittest.TestCase):
         self.assertEqual((props["rat_addresses"], props["rats_per_1k"]), (0, 0.0))
         self.assertEqual({k for k in props if props[k] != before.get(k)}, set(refresh_counts.FIELDS))
 
+    def test_street_trees_leaves_out_park_and_unplaced_trees(self):
+        def tree(space, lon=-73.98):
+            return {"plantingspaceglobalid": space, "location": {"type": "Point", "coordinates": [lon, 40.7]}}
+
+        trees = [tree("street"), tree("park"), tree("missing"), {"plantingspaceglobalid": "street"}, tree("street", -73.9)]
+        self.assertEqual(build.street_trees(trees, [{"globalid": "street"}]), [(-73.98, 40.7, 1), (-73.9, 40.7, 1)])
+
+    def test_acs_population_keeps_zctas_and_city_block_groups(self):
+        lines = ["GEO_ID|B01003_E001|B01003_M001", "0100000US|334922499|-1", "860Z200US11215|70000|900",
+                 "1500000US360470001001|1200|90", "1500000US360590001001|1300|90"]
+        self.assertEqual(build.acs_population(lines), ({"11215": 70000}, {"360470001001": 1200}))
+
+    def test_city_population_counts_only_city_blocks_of_border_zctas(self):
+        q, n = "360810001001", "360590001001"  # block groups in Queens and Nassau
+        xwalk = [(q + "001", "36081", "11001"), (q + "002", "36081", "11004"), (n + "001", "36059", "11001")]
+        units = {q + "001": 30, q + "002": 70}
+        self.assertEqual(build.city_population({"11001": 25000, "11004": 900}, {q: 1000}, xwalk, units),
+                         {"11001": 300, "11004": 900})
+
     def test_cached_downloads_keep_their_own_date(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "old.json")
