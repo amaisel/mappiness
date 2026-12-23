@@ -463,7 +463,13 @@ function draw() {
     .attr("class", "zip").attr("d", path)
     .on("mouseenter", (e, d) => { if (!twins && !selected) showCard(d, false); })
     .on("mouseleave", () => { if (!selected) hideCard(); })
-    .on("click", (e, d) => { openedFromList = false; twins ? compareOnMap(d) : select(d); });
+    .on("click", (e, d) => {
+      openedFromList = false;
+      if (twins) return compareOnMap(d);
+      select(d);
+      // Where the card sits under the map, it can open below the fold.
+      if (selected && card.getBoundingClientRect().top > innerHeight - 120) card.scrollIntoView({ block: "nearest" });
+    });
   if (twins) zipSel.append("title");
   zoomer = d3.zoom().scaleExtent([.4, 12]).on("zoom", (e) => {
     g.attr("transform", e.transform);
@@ -571,7 +577,8 @@ function selectFromList(d) {
   openedFromList = selected === d;
   if (!openedFromList) return rowButton(d)?.focus();
   card.focus({ preventScroll: true });
-  card.scrollIntoView({ block: "nearest" });
+  // Under the map, show the card from its top: it can be taller than a small screen.
+  card.scrollIntoView({ block: getComputedStyle(card).position === "absolute" ? "nearest" : "start" });
 }
 function closeCard() {
   const d = selected;
