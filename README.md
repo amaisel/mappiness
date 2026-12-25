@@ -1,8 +1,13 @@
 # mappiness
 
+[![Tests](https://github.com/amaisel/mappiness/actions/workflows/test.yml/badge.svg)](https://github.com/amaisel/mappiness/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Which NYC ZIP code would make you happiest?** Mappiness scores all 177 NYC ZIP codes on eight things [NYC Open Data](https://opendata.cityofnewyork.us/) and the [MTA](https://data.ny.gov/) can measure. You set how much each one matters and the map re-ranks the city as you drag.
 
 **[Open the map →](https://amaisel.github.io/mappiness/)** · [Six-city study](https://amaisel.github.io/mappiness/six-cities/)
+
+[![Sample neighborhood street-grid tiles from the six-city study (New York)](docs/six-cities/maps/NewYork.png)](https://amaisel.github.io/mappiness/six-cities/)
 
 **Results**
 
