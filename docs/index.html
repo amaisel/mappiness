@@ -216,7 +216,7 @@ footer a { color: var(--ink-2); }
         </button>
       </div>
       <p class="lede" id="twins-intro" hidden>Pick a starting ZIP or tap the map to compare it with any other ZIP. Your sliders set the priorities.</p>
-      <p class="lede" id="scores-intro">Score every ZIP code in the city on eight things NYC and MTA open data can measure. Drag the sliders to say what matters to you and the map re-ranks.</p>
+      <p class="lede" id="scores-intro">Score 177 NYC modified ZIP areas on eight things NYC and MTA open data can measure. Drag the sliders to say what matters to you and the map re-ranks.</p>
     </header>
 
     <section id="twins" aria-label="Neighborhood twins" hidden>
@@ -292,7 +292,7 @@ footer a { color: var(--ink-2); }
     <p class="study">Curious about other cities? The <a href="six-cities/">six-city study</a> matches neighborhoods across New York, London, Paris, Berlin, Tokyo and Barcelona.</p>
 
     <footer id="foot">
-      Each factor is a percentile rank across the city's ZIP codes (MODZCTA), so 90 means better than 90% of ZIPs. The score is the weighted average.
+      Each factor is a percentile rank across the city's modified ZIP areas (MODZCTAs), so 90 means better than 90% of those areas. The score is the weighted average.
     </footer>
   </aside>
 
@@ -457,8 +457,8 @@ function draw() {
   const { width, height } = host.getBoundingClientRect();
   mapPane.classList.toggle("picked", !!selected && !twins);
   const svg = d3.select(host).append("svg").attr("viewBox", `0 0 ${width} ${height}`)
-    .attr("role", "img").attr("aria-label", "Choropleth map of NYC ZIP codes colored by mappiness score");
-  if (twins) svg.attr("aria-label", "NYC ZIP codes ranked by similarity to the starting ZIP");
+    .attr("role", "img").attr("aria-label", "Map of NYC modified ZIP areas colored by mappiness score");
+  if (twins) svg.attr("aria-label", "NYC modified ZIP areas ranked by similarity to the starting area");
   const vertical = twins ? 58 : 16; // leave room for the two map labels
   const proj = d3.geoIdentity().reflectY(true).fitExtent([[16, vertical], [width - 16, height - vertical]], { type: "FeatureCollection", features });
   const path = pathGen = d3.geoPath(proj);
