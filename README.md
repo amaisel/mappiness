@@ -9,6 +9,16 @@
 
 [![Sample neighborhood street-grid tiles from the six-city study (New York)](docs/six-cities/maps/NewYork.png)](https://amaisel.github.io/mappiness/six-cities/)
 
+**Try a decision:** Suppose you are comparing Park Slope with a neighborhood in
+Manhattan. Open Neighborhood twins, select Park Slope-Gowanus (ZIP 11215)
+as the starting neighborhood, then choose Manhattan under Find twins in.
+Use Balanced weights with the default measures (Acres nearby and Daytime pop.). In the checked-in data,
+10024 on the Upper West Side is the best cross-borough match at 90%.
+Compare factor profiles: both have about 19 dog licenses per 1,000
+residents, but average nearby parkland differs (48.6 vs. 121 acres). Change
+the weights to see how your priorities change the ranking. The score is a
+comparison of measured factors, not a recommendation about where to live.
+
 **Results**
 
 - **[Six-city study](studies/six-cities/README.md):** which neighborhood in London, Paris, Berlin, Tokyo or Barcelona is most like yours? In 90% of 720 searches, the closest match stayed in the top three in at least 8 of 10 robustness tests, but only 44% kept first place that consistently, so the study recommends showing a shortlist rather than a single "twin".
